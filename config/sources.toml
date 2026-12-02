@@ -998,6 +998,17 @@ feeds = ["https://www.dguv.de/de/index.xml.jsp"]
 fetch_pages = true
 added = 2026-11-01
 
+# source review 2026-12-02: 21 items in the last 60 days
+[[press_source]]
+id = "vzbv"
+name = "Verbraucherzentrale Bundesverband e.V."
+homepage = "https://www.vzbv.de"
+actor_type = "civil_society_organization"
+jurisdiction = "DE"
+feeds = ["https://www.vzbv.de/presse/pressemitteilungen/rss.xml", "https://www.vzbv.de/presse/termine/rss.xml", "https://www.vzbv.de/service/publikationen/rss.xml"]
+fetch_pages = true
+added = 2026-12-02
+
 # Candidates that were checked and not admitted. The source review does not propose them again (see the header).
 
 [[excluded]]
@@ -1653,3 +1664,17 @@ feeds = ["https://www.jugendhilfe.de/rss.xml"]
 status = "no_feed"
 reason = "no readable feed found"
 checked = 2026-11-01
+
+[[excluded]]
+id = "altenpflege"
+name = "altenpflege.de | magazin"
+homepage = "https://www.altenpflege.de/magazin/"
+kind = "outlet"
+outlet_type = "specialist_press"
+owner_group = "Vincentz Network"
+topic = "Older people and ageing"
+paywall_model = "free"
+feeds = ["https://www.altenpflege.de/magazin/pflegepolitik-recht/feed.xml"]
+status = "blocked"
+reason = "homepage blocked (HTTP 403)"
+checked = 2026-12-02
