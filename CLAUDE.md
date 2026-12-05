@@ -14,6 +14,7 @@ This file contains foundational instructions and conventions for developing in t
 - [9. Long-Term Stability Rules](#9-long-term-stability-rules)
 - [10. Error Handling](#10-error-handling)
 - [11. Version Control & Committing](#11-version-control--committing)
+- [Working lean in this repo (tkit)](#working-lean-in-this-repo-tkit)
 
 ## 1. Directory Structure
 - The `src` directory is strictly reserved for the core logic of the application.
@@ -79,3 +80,16 @@ The dataset is collected over many years. Changes must keep the time series comp
 ## 11. Version Control & Committing
 - Never run `git commit` or `git push`, and never commit or push through GitHub tools or APIs, without the user's explicit approval of that specific commit. Prepare the changes locally, show the diff and the proposed commit message, and wait for approval. Approval of one commit does not extend to later commits.
 - Commit messages follow the Conventional Commits format: `type(optional-scope)!: description`.
+
+<!-- tkit:start utilities.toolkit.token: managed block, change .claude/tkit.toml instead -->
+## Working lean in this repo (tkit)
+`tkit` = `.claude/tkit/bin/tkit` (on PATH in Claude Code sessions; otherwise `sh .claude/tkit/bin/tkit ...`).
+- The session starts with a project map: files and their purpose, docs, targets, recent commits. Don't explore the tree again; `tkit map` reprints it.
+- Locate, then read narrowly: `tkit find NAME` (definition + uses), `tkit outline FILE` (symbols, sections, line ranges), then Read with offset/limit. `tkit show FILE SYMBOL` prints one function, constant or section.
+- Guards: a whole-file Read over the size limit is refused once and the file's outline is shown; re-reading an unchanged file is refused once. Repeat the call if you really need it.
+- Builds and tests run as targets: `tkit run NAME` or `tkit run affected` (skips targets whose inputs are unchanged; prints a summary and the metrics changes; full log: `tkit log NAME --grep=RE`). `tkit status`: what is stale. `tkit impact FILE`: what a file feeds.
+- Delegate, and ask for short answers: running targets -> `task-runner` (Haiku); docs after a change -> `doc-sync` (Sonnet); review of a finished change -> `change-reviewer` (Sonnet). Design decisions and code edits stay in the main conversation.
+- Searches: locating (where a name is defined or used, which files do X) -> `Explore` (Haiku). A hard search, one that needs judgment (how or why something works, the cause of a bug, a behaviour without a known name, data flow across modules, whether two places agree) -> `deep-search` (main model), or do it yourself with the look-ups above. When Explore ends with `Needs deep-search`, pass the question on.
+- Data: files under `data/` (and Parquet, SQLite, XLSX, ...) are never read whole: `tkit info FILE` gives records, fields, fill rates, ranges and frequent values; `tkit show FILE key.path` one JSON value; Read with limit <= 200 a few raw records. The map lists the data folders.
+- Content searches (Grep, output_mode content) go to the code: path `src`, `tests`, ... or glob `*.py`; one that covers a data folder is refused once. Questions about the data itself -> `data-probe` (Sonnet, aggregates only).
+<!-- tkit:end -->
