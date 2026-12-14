@@ -8,7 +8,7 @@ dependencies = [
     "beautifulsoup4==4.15.0",
     "defusedxml==0.7.1",
     "feedparser==6.0.14",
-    "google-genai==3.7.0",
+    "google-genai==3.9.0",
     "httpx==0.29.0",
     "openpyxl==3.1.5",
     "pydantic==2.14.4",
@@ -18,7 +18,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest==9.2.0",
-    "ruff==0.17.6",
+    "ruff==0.17.7",
 ]
 
 [tool.pytest.ini_options]
