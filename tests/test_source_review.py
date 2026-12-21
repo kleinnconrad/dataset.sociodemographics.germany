@@ -159,7 +159,7 @@ def test_stored_coverage_and_run_failures(tmp_path) -> None:
 
 
 def test_terms_pages_are_compared_by_the_hash_of_their_text(fake_web) -> None:
-    provider = load_providers()[0]
+    provider = load_providers(PROVIDERS_FIXTURE)[0]
     fake_web.add(provider.terms_url, "<html><script>var t = 1;</script><p>Reuse is authorised.</p></html>")
     recorded = check_terms(fake_web.client(), provider)
     assert recorded.status == "recorded" and recorded.new_hash
