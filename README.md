@@ -78,7 +78,7 @@ The table lists the variables that carry content and the dataset (table) that st
 
 ## Dataset Overview
 <!-- DATASET_OVERVIEW_START -->
-**Last updated:** 2026-12-23 07:09 UTC
+**Last updated:** 2026-12-26 07:17 UTC
 
 | Dataset | Records | Items | Files | Observed | Content |
 |---|---|---|---|---|---|
@@ -87,23 +87,15 @@ The table lists the variables that carry content and the dataset (table) that st
 | `regions` | 462 | 462 | 1 | 2026-10-26 to 2026-10-26 | An entry of the region registry, recorded when it appears or changes. |
 | `source_snapshots` | 77 | 54 | 10 | 2026-10-26 to 2026-12-23 | The content that a source without a reliable history published at one observation, stored again only when it changes. |
 | `snapshot_catalog` | 54 | 54 | 1 | 2026-10-26 to 2026-10-26 | An entry of the snapshot configuration, recorded when it appears or changes. |
-| `news_items` | 28,774 | 28,761 | 17 | 2026-10-28 to 2026-12-23 | Metadata of one news article. The text is not stored. |
-| `press_releases` | 954 | 953 | 17 | 2026-10-28 to 2026-12-23 | Metadata of one press release. The text is not stored. |
-| `text_annotations` | 6,800 | 6,800 | 17 | 2026-10-28 to 2026-12-23 | Gemini labels of one news article or press release. |
+| `news_items` | 29,850 | 29,835 | 18 | 2026-10-28 to 2026-12-26 | Metadata of one news article. The text is not stored. |
+| `press_releases` | 963 | 962 | 18 | 2026-10-28 to 2026-12-26 | Metadata of one press release. The text is not stored. |
+| `text_annotations` | 7,200 | 7,200 | 18 | 2026-10-28 to 2026-12-26 | Gemini labels of one news article or press release. |
 | `press_catalog` | 76 | 76 | 3 | 2026-10-28 to 2026-12-02 | An entry of the press configuration (news outlets and issuers of press releases), recorded when it appears or changes. |
 
 **Runs**
 
-- **Latest run:** 2026-12-23 06:58 UTC (normal)
-  - `ecb`: ok
-  - `eurostat`: ok
-  - `feeds`: ok (news_items 1,642, press_releases 36, text_annotations 400)
-  - `files`: ok (source_snapshots 3)
-  - `genesis`: ok
-  - `press_catalog`: ok
-  - `regions`: ok
-  - `series_catalog`: ok
-  - `snapshot_catalog`: ok
+- **Latest run:** 2026-12-26 07:12 UTC (normal)
+  - `feeds`: ok (news_items 1,076, press_releases 9, text_annotations 400)
 
 **Statistical series**
 
@@ -208,51 +200,51 @@ The table lists the variables that carry content and the dataset (table) that st
 
 | Source | Type | Status | Items | Last 30 days | Annotated | With lead text | Latest publication |
 |---|---|---|---|---|---|---|---|
-| Augsburger Allgemeine | regional daily | active | 2,021 | 1,092 | 7.0% (142) | 0.0% (0) | 2026-12-23 |
-| Berliner Zeitung | regional daily | active | 361 | 180 | 39.3% (142) | 39.3% (142) | 2026-12-23 |
-| Bild | tabloid | active | 1,023 | 558 | 14.7% (150) | 14.7% (150) | 2026-12-23 |
-| BR24 | public broadcaster regional | active | 325 | 208 | 45.5% (148) | 0.0% (0) | 2026-12-23 |
-| buten un binnen | public broadcaster regional | active | 123 | 69 | 92.7% (114) | 0.0% (0) | 2026-12-23 |
-| Der Spiegel | weekly magazine | active | 577 | 272 | 26.0% (150) | 0.0% (0) | 2026-12-23 |
-| Der Tagesspiegel | national daily | active | 2,516 | 1,357 | 6.0% (150) | 0.0% (0) | 2026-12-23 |
-| Deutschlandfunk | public broadcaster national | active | 63 | 28 | 98.4% (62) | 98.4% (62) | 2026-12-22 |
-| Die Welt | national daily | active | 1,821 | 983 | 8.3% (151) | 7.5% (137) | 2026-12-23 |
-| DOMRADIO.DE | specialist press | active | 1,159 | 596 | 11.6% (135) | 0.0% (0) | 2026-12-23 |
-| evangelisch.de | specialist press | active | 43 | 21 | 100.0% (43) | 100.0% (43) | 2026-12-22 |
-| Focus Online | weekly magazine | active | 175 | 93 | 74.3% (130) | 74.3% (130) | 2026-12-23 |
-| Freie Presse | regional daily | active | 470 | 262 | 28.9% (136) | 0.0% (0) | 2026-12-23 |
-| Hamburger Abendblatt | regional daily | active | 845 | 457 | 16.6% (140) | 3.7% (31) | 2026-12-23 |
-| Haufe Sozialwesen | specialist press | active | 320 | 176 | 34.1% (109) | 34.1% (109) | 2026-12-18 |
-| hessenschau.de | public broadcaster regional | active | 262 | 135 | 55.3% (145) | 0.0% (0) | 2026-12-23 |
-| Immobilien Manager | specialist press | active | 183 | 114 | 63.9% (117) | 0.0% (0) | 2026-12-22 |
-| Kölner Stadt-Anzeiger | regional daily | active | 44 | 30 | 100.0% (44) | 100.0% (44) | 2026-12-22 |
-| Lausitzer Rundschau | regional daily | active | 275 | 138 | 51.6% (142) | 0.0% (0) | 2026-12-23 |
-| MDR | public broadcaster regional | active | 767 | 396 | 19.0% (146) | 0.0% (0) | 2026-12-23 |
-| n-tv.de | online only | active | 1,216 | 629 | 12.3% (150) | 12.3% (150) | 2026-12-23 |
-| NDR | public broadcaster regional | active | 430 | 218 | 34.0% (146) | 0.0% (0) | 2026-12-23 |
-| Neue Osnabrücker Zeitung | regional daily | active | 1,193 | 633 | 11.5% (137) | 0.0% (0) | 2026-12-23 |
-| News4teachers | specialist press | blocked | 119 | 49 | 78.2% (93) | 78.2% (93) | 2026-12-09 |
-| Nordkurier | regional daily | active | 804 | 445 | 17.0% (137) | 17.0% (137) | 2026-12-23 |
-| Nürnberger Nachrichten | regional daily | active | 188 | 107 | 74.5% (140) | 0.0% (0) | 2026-12-23 |
-| rbb24 | public broadcaster regional | active | 116 | 63 | 96.6% (112) | 0.0% (0) | 2026-12-23 |
-| Rheinische Post | regional daily | active | 1,245 | 710 | 11.0% (137) | 0.0% (0) | 2026-12-23 |
-| Saarbrücker Zeitung | regional daily | active | 217 | 129 | 59.9% (130) | 59.0% (128) | 2026-12-23 |
-| shz.de | regional daily | active | 830 | 398 | 16.4% (136) | 0.0% (0) | 2026-12-23 |
-| Stuttgarter Zeitung | regional daily | active | 496 | 287 | 28.8% (143) | 0.0% (0) | 2026-12-23 |
-| SWR Aktuell | public broadcaster regional | active | 255 | 144 | 56.9% (145) | 0.0% (0) | 2026-12-23 |
-| Süddeutsche Zeitung | national daily | active | 64 | 30 | 100.0% (64) | 0.0% (0) | 2026-12-23 |
-| Südkurier | regional daily | active | 1,051 | 595 | 13.7% (144) | 0.0% (0) | 2026-12-23 |
-| t-online | online only | active | 172 | 96 | 78.5% (135) | 0.0% (0) | 2026-12-23 |
-| tagesschau.de | public broadcaster national | active | 183 | 102 | 76.5% (140) | 0.0% (0) | 2026-12-23 |
-| taz | national daily | active | 868 | 442 | 17.3% (150) | 0.0% (0) | 2026-12-23 |
-| Thüringer Allgemeine | regional daily | active | 579 | 317 | 23.5% (136) | 4.3% (25) | 2026-12-23 |
-| Trierischer Volksfreund | regional daily | active | 179 | 108 | 71.5% (128) | 70.4% (126) | 2026-12-23 |
-| Volksstimme | regional daily | active | 2,248 | 1,172 | 6.0% (136) | 0.0% (0) | 2026-12-23 |
-| WAZ | regional daily | active | 805 | 435 | 17.1% (138) | 3.2% (26) | 2026-12-23 |
-| WDR | public broadcaster regional | active | 963 | 552 | 15.2% (146) | 0.0% (0) | 2026-12-23 |
-| Weser-Kurier | regional daily | active | 249 | 146 | 55.0% (137) | 0.0% (0) | 2026-12-23 |
-| Wiesbadener Kurier | regional daily | active | 673 | 336 | 20.8% (140) | 0.0% (0) | 2026-12-23 |
-| ZDFheute | public broadcaster national | active | 258 | 141 | 58.9% (152) | 32.6% (84) | 2026-12-23 |
+| Augsburger Allgemeine | regional daily | active | 2,128 | 1,061 | 7.2% (153) | 0.0% (0) | 2026-12-26 |
+| Berliner Zeitung | regional daily | active | 374 | 169 | 40.9% (153) | 40.9% (153) | 2026-12-25 |
+| Bild | tabloid | active | 1,057 | 532 | 15.2% (161) | 15.2% (161) | 2026-12-26 |
+| BR24 | public broadcaster regional | active | 339 | 202 | 46.9% (159) | 0.0% (0) | 2026-12-26 |
+| buten un binnen | public broadcaster regional | active | 127 | 62 | 92.9% (118) | 0.0% (0) | 2026-12-25 |
+| Der Spiegel | weekly magazine | active | 599 | 241 | 26.9% (161) | 0.0% (0) | 2026-12-26 |
+| Der Tagesspiegel | national daily | active | 2,632 | 1,323 | 6.1% (161) | 0.0% (0) | 2026-12-26 |
+| Deutschlandfunk | public broadcaster national | active | 63 | 26 | 98.4% (62) | 98.4% (62) | 2026-12-22 |
+| Die Welt | national daily | active | 1,941 | 970 | 8.3% (162) | 7.6% (148) | 2026-12-26 |
+| DOMRADIO.DE | specialist press | active | 1,204 | 574 | 12.1% (146) | 0.0% (0) | 2026-12-25 |
+| evangelisch.de | specialist press | active | 44 | 19 | 100.0% (44) | 100.0% (44) | 2026-12-25 |
+| Focus Online | weekly magazine | active | 178 | 75 | 74.7% (133) | 74.7% (133) | 2026-12-24 |
+| Freie Presse | regional daily | active | 490 | 247 | 30.0% (147) | 0.0% (0) | 2026-12-26 |
+| Hamburger Abendblatt | regional daily | active | 876 | 432 | 17.2% (151) | 4.1% (36) | 2026-12-26 |
+| Haufe Sozialwesen | specialist press | active | 323 | 148 | 34.7% (112) | 34.7% (112) | 2026-12-24 |
+| hessenschau.de | public broadcaster regional | active | 275 | 137 | 56.7% (156) | 0.0% (0) | 2026-12-25 |
+| Immobilien Manager | specialist press | active | 183 | 100 | 63.9% (117) | 0.0% (0) | 2026-12-22 |
+| Kölner Stadt-Anzeiger | regional daily | active | 48 | 32 | 100.0% (48) | 100.0% (48) | 2026-12-25 |
+| Lausitzer Rundschau | regional daily | active | 286 | 135 | 53.5% (153) | 0.0% (0) | 2026-12-26 |
+| MDR | public broadcaster regional | active | 797 | 382 | 19.7% (157) | 0.0% (0) | 2026-12-26 |
+| n-tv.de | online only | active | 1,251 | 570 | 12.9% (161) | 12.9% (161) | 2026-12-26 |
+| NDR | public broadcaster regional | active | 449 | 210 | 35.0% (157) | 0.0% (0) | 2026-12-25 |
+| Neue Osnabrücker Zeitung | regional daily | active | 1,235 | 581 | 12.0% (148) | 0.0% (0) | 2026-12-26 |
+| News4teachers | specialist press | blocked | 119 | 40 | 78.2% (93) | 78.2% (93) | 2026-12-09 |
+| Nordkurier | regional daily | active | 826 | 411 | 17.9% (148) | 17.9% (148) | 2026-12-26 |
+| Nürnberger Nachrichten | regional daily | active | 199 | 108 | 75.9% (151) | 0.0% (0) | 2026-12-26 |
+| rbb24 | public broadcaster regional | active | 125 | 65 | 96.8% (121) | 0.0% (0) | 2026-12-24 |
+| Rheinische Post | regional daily | active | 1,265 | 636 | 11.7% (148) | 0.0% (0) | 2026-12-26 |
+| Saarbrücker Zeitung | regional daily | active | 224 | 122 | 61.2% (137) | 60.3% (135) | 2026-12-26 |
+| shz.de | regional daily | active | 849 | 368 | 17.3% (147) | 0.0% (0) | 2026-12-26 |
+| Stuttgarter Zeitung | regional daily | active | 512 | 271 | 30.1% (154) | 0.0% (0) | 2026-12-26 |
+| SWR Aktuell | public broadcaster regional | active | 266 | 137 | 58.6% (156) | 0.0% (0) | 2026-12-26 |
+| Süddeutsche Zeitung | national daily | active | 74 | 38 | 100.0% (74) | 0.0% (0) | 2026-12-26 |
+| Südkurier | regional daily | active | 1,096 | 582 | 14.1% (155) | 0.0% (0) | 2026-12-26 |
+| t-online | online only | active | 175 | 89 | 78.9% (138) | 0.0% (0) | 2026-12-24 |
+| tagesschau.de | public broadcaster national | active | 190 | 93 | 77.4% (147) | 0.0% (0) | 2026-12-25 |
+| taz | national daily | active | 914 | 440 | 17.6% (161) | 0.0% (0) | 2026-12-25 |
+| Thüringer Allgemeine | regional daily | active | 605 | 306 | 24.3% (147) | 5.0% (30) | 2026-12-26 |
+| Trierischer Volksfreund | regional daily | active | 189 | 106 | 73.5% (139) | 72.0% (136) | 2026-12-26 |
+| Volksstimme | regional daily | active | 2,316 | 1,107 | 6.3% (147) | 0.0% (0) | 2026-12-26 |
+| WAZ | regional daily | active | 826 | 418 | 18.0% (149) | 3.4% (28) | 2026-12-26 |
+| WDR | public broadcaster regional | active | 974 | 500 | 16.1% (157) | 0.0% (0) | 2026-12-26 |
+| Weser-Kurier | regional daily | active | 265 | 145 | 55.8% (148) | 0.0% (0) | 2026-12-26 |
+| Wiesbadener Kurier | regional daily | active | 673 | 297 | 20.8% (140) | 0.0% (0) | 2026-12-23 |
+| ZDFheute | public broadcaster national | active | 269 | 141 | 60.6% (163) | 34.2% (92) | 2026-12-26 |
 
 </details>
 
@@ -261,59 +253,59 @@ The table lists the variables that carry content and the dataset (table) that st
 
 | Source | Type | Status | Items | Last 30 days | Annotated | With lead text | Latest publication |
 |---|---|---|---|---|---|---|---|
-| Bayerische Staatsregierung | state government | active | 180 | 85 | 100.0% (180) | 94.4% (170) | 2026-12-22 |
-| Bertelsmann Stiftung | civil society organization | active | 9 | 5 | 100.0% (9) | 33.3% (3) | 2026-12-14 |
+| Bayerische Staatsregierung | state government | active | 182 | 80 | 100.0% (182) | 94.5% (172) | 2026-12-25 |
+| Bertelsmann Stiftung | civil society organization | active | 9 | 4 | 100.0% (9) | 33.3% (3) | 2026-12-14 |
 | Bundesamt für Migration und Flüchtlinge | public agency | active | 13 | 6 | 100.0% (13) | 100.0% (13) | 2026-12-21 |
 | Bundesministerium der Justiz und für Verbraucherschutz | federal ministry | broken | 2 | 0 | 100.0% (2) | 100.0% (2) | 2026-11-18 |
 | Bundesministerium des Innern | federal ministry | active | 1 | 0 | 100.0% (1) | 100.0% (1) | 2026-11-11 |
-| Bundesministerium für Bildung, Familie, Senioren, Frauen und Jugend | federal ministry | active | 73 | 36 | 100.0% (73) | 100.0% (73) | 2026-12-21 |
+| Bundesministerium für Bildung, Familie, Senioren, Frauen und Jugend | federal ministry | active | 73 | 32 | 100.0% (73) | 100.0% (73) | 2026-12-21 |
 | Bundesministerium für Gesundheit | federal ministry | active | 13 | 7 | 100.0% (13) | 100.0% (13) | 2026-12-21 |
-| Bundesministerium für Wohnen, Stadtentwicklung und Bauwesen | federal ministry | active | 7 | 4 | 100.0% (7) | 100.0% (7) | 2026-12-16 |
+| Bundesministerium für Wohnen, Stadtentwicklung und Bauwesen | federal ministry | active | 9 | 6 | 100.0% (9) | 100.0% (9) | 2026-12-23 |
 | Bundesrat | parliament | active | 3 | 1 | 100.0% (3) | 0.0% (0) | 2026-12-13 |
-| Bundesregierung | federal government | active | 39 | 17 | 100.0% (39) | 100.0% (39) | 2026-12-22 |
+| Bundesregierung | federal government | active | 39 | 16 | 100.0% (39) | 100.0% (39) | 2026-12-22 |
 | Bundeszentrale für politische Bildung | public agency | active | 3 | 1 | 100.0% (3) | 100.0% (3) | 2026-12-10 |
-| Der Paritätische Gesamtverband | welfare association | active | 79 | 46 | 100.0% (79) | 100.0% (79) | 2026-12-22 |
-| Deutsche Gesetzliche Unfallversicherung | public agency | active | 9 | 5 | 100.0% (9) | 77.8% (7) | 2026-12-14 |
-| Deutscher Bundestag | parliament | active | 74 | 40 | 100.0% (74) | 100.0% (74) | 2026-12-22 |
+| Der Paritätische Gesamtverband | welfare association | active | 79 | 32 | 100.0% (79) | 100.0% (79) | 2026-12-22 |
+| Deutsche Gesetzliche Unfallversicherung | public agency | active | 9 | 4 | 100.0% (9) | 77.8% (7) | 2026-12-14 |
+| Deutscher Bundestag | parliament | active | 78 | 39 | 100.0% (78) | 100.0% (78) | 2026-12-23 |
 | Deutscher Gewerkschaftsbund | trade union | active | 18 | 7 | 100.0% (18) | 100.0% (18) | 2026-12-16 |
 | Deutscher Landkreistag | municipal association | active | 2 | 1 | 100.0% (2) | 100.0% (2) | 2026-12-08 |
-| Deutsches Jugendinstitut | research institute | active | 6 | 4 | 100.0% (6) | 100.0% (6) | 2026-12-17 |
-| Institut für Arbeitsmarkt- und Berufsforschung | research institute | active | 36 | 21 | 100.0% (36) | 100.0% (36) | 2026-12-18 |
-| Max-Planck-Institut für demografische Forschung | research institute | active | 21 | 10 | 100.0% (21) | 100.0% (21) | 2026-12-17 |
+| Deutsches Jugendinstitut | research institute | active | 6 | 3 | 100.0% (6) | 100.0% (6) | 2026-12-17 |
+| Institut für Arbeitsmarkt- und Berufsforschung | research institute | active | 36 | 19 | 100.0% (36) | 100.0% (36) | 2026-12-18 |
+| Max-Planck-Institut für demografische Forschung | research institute | active | 21 | 8 | 100.0% (21) | 100.0% (21) | 2026-12-17 |
 | Niedersächsische Landesregierung | state government | active | 5 | 3 | 100.0% (5) | 100.0% (5) | 2026-12-15 |
 | PRO ASYL | civil society organization | active | 11 | 9 | 100.0% (11) | 100.0% (11) | 2026-12-21 |
 | Robert Koch-Institut | public agency | active | 23 | 10 | 100.0% (23) | 0.0% (0) | 2026-12-04 |
-| Sachverständigenrat für Integration und Migration | research institute | active | 20 | 11 | 100.0% (20) | 100.0% (20) | 2026-12-17 |
+| Sachverständigenrat für Integration und Migration | research institute | active | 20 | 10 | 100.0% (20) | 100.0% (20) | 2026-12-17 |
 | Senatskanzlei Berlin | state government | active | 0 | 0 | 0.0% (0) | 0.0% (0) | none |
-| Statistisches Amt für Hamburg und Schleswig-Holstein | statistical office | active | 37 | 22 | 100.0% (37) | 100.0% (37) | 2026-12-21 |
+| Statistisches Amt für Hamburg und Schleswig-Holstein | statistical office | active | 37 | 19 | 100.0% (37) | 100.0% (37) | 2026-12-21 |
 | Statistisches Amt Mecklenburg-Vorpommern | statistical office | active | 18 | 11 | 100.0% (18) | 100.0% (18) | 2026-12-18 |
-| Statistisches Bundesamt | statistical office | active | 106 | 61 | 100.0% (106) | 0.0% (0) | 2026-12-23 |
-| Statistisches Landesamt Rheinland-Pfalz | statistical office | active | 53 | 35 | 100.0% (53) | 88.7% (47) | 2026-12-22 |
+| Statistisches Bundesamt | statistical office | active | 106 | 55 | 100.0% (106) | 0.0% (0) | 2026-12-23 |
+| Statistisches Landesamt Rheinland-Pfalz | statistical office | active | 53 | 30 | 100.0% (53) | 88.7% (47) | 2026-12-22 |
 | Statistisches Landesamt Sachsen-Anhalt | statistical office | active | 67 | 31 | 100.0% (67) | 100.0% (67) | 2026-12-16 |
-| Verbraucherzentrale Bundesverband e.V. | civil society organization | active | 10 | 10 | 100.0% (10) | 100.0% (10) | 2026-12-17 |
+| Verbraucherzentrale Bundesverband e.V. | civil society organization | active | 11 | 11 | 100.0% (11) | 100.0% (11) | 2026-12-23 |
 | Wissenschaftszentrum Berlin für Sozialforschung | research institute | active | 16 | 9 | 100.0% (16) | 68.8% (11) | 2026-12-15 |
 
 </details>
 
 **Annotations**
 
-- **Annotated items:** 6,802 of 29,728 (22.9%)
-- **Text seen by the model:** title_only 17,733, title_teaser 9,585, lead_text 2,410
+- **Annotated items:** 7,203 of 30,813 (23.4%)
+- **Text seen by the model:** title_only 18,266, title_teaser 10,025, lead_text 2,522
 
-**Main topics of sociodemographic items, last 30 days** (2,328 items)
+**Main topics of sociodemographic items, last 30 days** (2,296 items)
 
 | Topic | Items | Share |
 |---|---|---|
-| Housing and rents | 280 | 12.0% |
-| Children and youth | 244 | 10.5% |
-| Pensions | 219 | 9.4% |
-| Education and schools | 215 | 9.2% |
-| Health and care | 194 | 8.3% |
-| Income, poverty and social benefits | 188 | 8.1% |
-| Crime and justice | 166 | 7.1% |
-| Migration and asylum | 163 | 7.0% |
-| Labour market and employment | 158 | 6.8% |
-| Higher education and vocational training | 80 | 3.4% |
+| Housing and rents | 286 | 12.5% |
+| Children and youth | 236 | 10.3% |
+| Pensions | 224 | 9.8% |
+| Education and schools | 206 | 9.0% |
+| Health and care | 189 | 8.2% |
+| Income, poverty and social benefits | 188 | 8.2% |
+| Migration and asylum | 161 | 7.0% |
+| Labour market and employment | 151 | 6.6% |
+| Crime and justice | 122 | 5.3% |
+| Higher education and vocational training | 81 | 3.5% |
 
 **Fields** (Filled: records with a value that is not null and not empty)
 
@@ -477,36 +469,36 @@ The table lists the variables that carry content and the dataset (table) that st
 
 | Field | Description | Filled | Distinct values |
 |---|---|---|---|
-| `record_id` | Stable id of the item. Together with revision it identifies a record. | 100.0% (28,774) | 28,761 |
-| `revision` | 0 for the first observation; incremented each time the source changes the item. | 100.0% (28,774) | 1 |
-| `dataset` | Name of the dataset. | 100.0% (28,774) | 1 |
-| `schema_version` | Version of the record schema. | 100.0% (28,774) | 1 |
-| `observed_at` | UTC time at which the pipeline observed this version of the item. Filtering observed_at <= t gives the state of knowledge at time t. | 100.0% (28,774) | 1,330 |
-| `source_id` | Id of the source (API, configuration file, outlet or press source). | 100.0% (28,774) | 45 |
-| `source_url` | URL of the item or of the API resource it was read from. | 100.0% (28,774) | 28,761 |
-| `license` | License or terms of the source. | 100.0% (28,774) | 1 |
-| `backfilled` | True if the item is older than the start of collection for its dataset, so that observed_at does not reflect when it became public. | 100.0% (28,774) | 1 |
-| `outlet_id` | Id of the outlet in config/sources.toml. | 100.0% (28,774) | 45 |
-| `outlet_type` | Type of the outlet. | 100.0% (28,774) | 8 |
-| `owner_group` | Publisher group of the outlet, or 'public' for public broadcasters. | 100.0% (28,774) | 25 |
-| `home_state` | State of a regional outlet; null for national outlets. | 62.6% (18,014) | 16 |
-| `outlet_topic` | Topic of a specialist outlet, e.g. 'Migration and asylum'; null for general outlets. | 6.3% (1,824) | 4 |
-| `channel` | Where the article was found: RSS/Atom feed or news sitemap. | 100.0% (28,774) | 2 |
-| `url` | URL of the article. | 100.0% (28,774) | 28,761 |
-| `canonical_url` | Canonical URL declared by the article page. | 7.0% (2,018) | 2,018 |
-| `title` | Title of the article. | 100.0% (28,774) | 25,793 |
-| `published_at` | Publication time (UTC). | 100.0% (28,766) | 24,933 |
-| `updated_at` | Last modification time from the article page (UTC). | 5.5% (1,576) | 1,530 |
-| `section` | Section of the outlet, from the page or the feed. | 22.1% (6,346) | 482 |
-| `feed_categories` | Categories of the item in the feed. | 19.8% (5,711) | 2,224 |
-| `keywords` | Keywords from the article page or the news sitemap. | 28.9% (8,329) | 15,191 |
-| `jsonld_type` | schema.org type of the article page, e.g. NewsArticle or OpinionNewsArticle. | 6.2% (1,790) | 4 |
-| `is_agency_copy` | True if the article is credited to a news agency (dpa, AFP, Reuters, epd, KNA, AP). Null without page data. | 6.2% (1,790) | 2 |
-| `author_count` | Number of named authors. Author names are not stored. Null without page data. | 6.2% (1,790) | 6 |
+| `record_id` | Stable id of the item. Together with revision it identifies a record. | 100.0% (29,850) | 29,835 |
+| `revision` | 0 for the first observation; incremented each time the source changes the item. | 100.0% (29,850) | 1 |
+| `dataset` | Name of the dataset. | 100.0% (29,850) | 1 |
+| `schema_version` | Version of the record schema. | 100.0% (29,850) | 1 |
+| `observed_at` | UTC time at which the pipeline observed this version of the item. Filtering observed_at <= t gives the state of knowledge at time t. | 100.0% (29,850) | 1,392 |
+| `source_id` | Id of the source (API, configuration file, outlet or press source). | 100.0% (29,850) | 45 |
+| `source_url` | URL of the item or of the API resource it was read from. | 100.0% (29,850) | 29,835 |
+| `license` | License or terms of the source. | 100.0% (29,850) | 1 |
+| `backfilled` | True if the item is older than the start of collection for its dataset, so that observed_at does not reflect when it became public. | 100.0% (29,850) | 1 |
+| `outlet_id` | Id of the outlet in config/sources.toml. | 100.0% (29,850) | 45 |
+| `outlet_type` | Type of the outlet. | 100.0% (29,850) | 8 |
+| `owner_group` | Publisher group of the outlet, or 'public' for public broadcasters. | 100.0% (29,850) | 25 |
+| `home_state` | State of a regional outlet; null for national outlets. | 62.4% (18,634) | 16 |
+| `outlet_topic` | Topic of a specialist outlet, e.g. 'Migration and asylum'; null for general outlets. | 6.3% (1,873) | 4 |
+| `channel` | Where the article was found: RSS/Atom feed or news sitemap. | 100.0% (29,850) | 2 |
+| `url` | URL of the article. | 100.0% (29,850) | 29,835 |
+| `canonical_url` | Canonical URL declared by the article page. | 7.2% (2,145) | 2,144 |
+| `title` | Title of the article. | 100.0% (29,850) | 26,708 |
+| `published_at` | Publication time (UTC). | 100.0% (29,842) | 25,842 |
+| `updated_at` | Last modification time from the article page (UTC). | 5.7% (1,691) | 1,637 |
+| `section` | Section of the outlet, from the page or the feed. | 22.4% (6,691) | 504 |
+| `feed_categories` | Categories of the item in the feed. | 20.1% (6,011) | 2,337 |
+| `keywords` | Keywords from the article page or the news sitemap. | 28.8% (8,606) | 15,518 |
+| `jsonld_type` | schema.org type of the article page, e.g. NewsArticle or OpinionNewsArticle. | 6.4% (1,912) | 4 |
+| `is_agency_copy` | True if the article is credited to a news agency (dpa, AFP, Reuters, epd, KNA, AP). Null without page data. | 6.4% (1,912) | 2 |
+| `author_count` | Number of named authors. Author names are not stored. Null without page data. | 6.4% (1,912) | 6 |
 | `word_count` | Word count from the article page. Null if not given. | 0.3% (93) | 92 |
-| `is_paywalled` | True if the page marks the article as not accessible for free. Null without page data. | 4.3% (1,224) | 2 |
-| `has_video` | True if the article page embeds a video. Null without page data. | 7.1% (2,034) | 2 |
-| `content_basis` | Text available for the annotation: title only, title and teaser, or lead text of the page. | 100.0% (28,774) | 3 |
+| `is_paywalled` | True if the page marks the article as not accessible for free. Null without page data. | 4.4% (1,323) | 2 |
+| `has_video` | True if the article page embeds a video. Null without page data. | 7.2% (2,161) | 2 |
+| `content_basis` | Text available for the annotation: title only, title and teaser, or lead text of the page. | 100.0% (29,850) | 3 |
 
 </details>
 
@@ -515,24 +507,24 @@ The table lists the variables that carry content and the dataset (table) that st
 
 | Field | Description | Filled | Distinct values |
 |---|---|---|---|
-| `record_id` | Stable id of the item. Together with revision it identifies a record. | 100.0% (954) | 953 |
-| `revision` | 0 for the first observation; incremented each time the source changes the item. | 100.0% (954) | 1 |
-| `dataset` | Name of the dataset. | 100.0% (954) | 1 |
-| `schema_version` | Version of the record schema. | 100.0% (954) | 1 |
-| `observed_at` | UTC time at which the pipeline observed this version of the item. Filtering observed_at <= t gives the state of knowledge at time t. | 100.0% (954) | 810 |
-| `source_id` | Id of the source (API, configuration file, outlet or press source). | 100.0% (954) | 30 |
-| `source_url` | URL of the item or of the API resource it was read from. | 100.0% (954) | 953 |
-| `license` | License or terms of the source. | 100.0% (954) | 1 |
-| `backfilled` | True if the item is older than the start of collection for its dataset, so that observed_at does not reflect when it became public. | 100.0% (954) | 1 |
-| `press_source_id` | Id of the press source in config/sources.toml. | 100.0% (954) | 30 |
-| `actor_type` | Type of the issuing actor. | 100.0% (954) | 11 |
-| `jurisdiction` | Level of the issuer: DE, a state (ISO 3166-2), EU or INT. | 100.0% (954) | 7 |
-| `url` | URL of the press release. | 100.0% (954) | 953 |
-| `canonical_url` | Canonical URL declared by the page. | 45.9% (438) | 437 |
-| `title` | Title of the press release. | 100.0% (954) | 908 |
-| `published_at` | Publication time (UTC). | 100.0% (954) | 671 |
-| `feed_categories` | Categories of the item in the feed. | 33.0% (315) | 119 |
-| `content_basis` | Text available for the annotation. | 100.0% (954) | 3 |
+| `record_id` | Stable id of the item. Together with revision it identifies a record. | 100.0% (963) | 962 |
+| `revision` | 0 for the first observation; incremented each time the source changes the item. | 100.0% (963) | 1 |
+| `dataset` | Name of the dataset. | 100.0% (963) | 1 |
+| `schema_version` | Version of the record schema. | 100.0% (963) | 1 |
+| `observed_at` | UTC time at which the pipeline observed this version of the item. Filtering observed_at <= t gives the state of knowledge at time t. | 100.0% (963) | 819 |
+| `source_id` | Id of the source (API, configuration file, outlet or press source). | 100.0% (963) | 30 |
+| `source_url` | URL of the item or of the API resource it was read from. | 100.0% (963) | 962 |
+| `license` | License or terms of the source. | 100.0% (963) | 1 |
+| `backfilled` | True if the item is older than the start of collection for its dataset, so that observed_at does not reflect when it became public. | 100.0% (963) | 1 |
+| `press_source_id` | Id of the press source in config/sources.toml. | 100.0% (963) | 30 |
+| `actor_type` | Type of the issuing actor. | 100.0% (963) | 11 |
+| `jurisdiction` | Level of the issuer: DE, a state (ISO 3166-2), EU or INT. | 100.0% (963) | 7 |
+| `url` | URL of the press release. | 100.0% (963) | 962 |
+| `canonical_url` | Canonical URL declared by the page. | 45.8% (441) | 440 |
+| `title` | Title of the press release. | 100.0% (963) | 917 |
+| `published_at` | Publication time (UTC). | 100.0% (963) | 677 |
+| `feed_categories` | Categories of the item in the feed. | 33.1% (319) | 119 |
+| `content_basis` | Text available for the annotation. | 100.0% (963) | 3 |
 
 </details>
 
@@ -541,42 +533,42 @@ The table lists the variables that carry content and the dataset (table) that st
 
 | Field | Description | Filled | Distinct values |
 |---|---|---|---|
-| `record_id` | Stable id of the item. Together with revision it identifies a record. | 100.0% (6,800) | 6,800 |
-| `revision` | 0 for the first observation; incremented each time the source changes the item. | 100.0% (6,800) | 1 |
-| `dataset` | Name of the dataset. | 100.0% (6,800) | 1 |
-| `schema_version` | Version of the record schema. | 100.0% (6,800) | 1 |
-| `observed_at` | UTC time at which the pipeline observed this version of the item. Filtering observed_at <= t gives the state of knowledge at time t. | 100.0% (6,800) | 553 |
-| `source_id` | Id of the source (API, configuration file, outlet or press source). | 100.0% (6,800) | 75 |
-| `source_url` | URL of the item or of the API resource it was read from. | 100.0% (6,800) | 6,798 |
-| `license` | License or terms of the source. | 100.0% (6,800) | 1 |
-| `backfilled` | True if the item is older than the start of collection for its dataset, so that observed_at does not reflect when it became public. | 100.0% (6,800) | 1 |
-| `item_dataset` | Dataset of the annotated item. | 100.0% (6,800) | 2 |
-| `item_id` | record_id of the annotated item. | 100.0% (6,800) | 6,798 |
-| `model` | Gemini model that produced the labels. | 100.0% (6,800) | 2 |
-| `extraction_hash` | Hash of the prompt, response schema and model settings. Labels with the same hash were produced under the same conditions. | 100.0% (6,800) | 7 |
-| `content_basis` | Text the model saw: title only, title and teaser, or lead text. | 100.0% (6,800) | 3 |
-| `is_sociodemographic` | Whether the item is about the population, its structure or its living conditions. | 100.0% (6,800) | 2 |
-| `topic` | Main topic. | 100.0% (6,800) | 21 |
-| `topics_secondary` | Further topics, at most two. | 35.9% (2,441) | 21 |
-| `issue_detail` | Specific issue in a few words. | 65.6% (4,463) | 3,880 |
-| `article_type` | Form of the item. | 100.0% (6,800) | 8 |
-| `population_groups` | Groups of the population the item is mainly about. | 51.1% (3,478) | 29 |
-| `group_tone` | How the item presents each of its population groups. | 51.1% (3,478) | 29 |
-| `indicators` | Reported indicators with their reported direction. | 26.3% (1,787) | 41 |
-| `reports_statistics` | Whether the item reports figures of an official statistic, a register, a census or a survey. | 100.0% (6,800) | 2 |
-| `institutions` | Institutions and organizations that act, decide, publish or comment. | 50.1% (3,406) | 31 |
-| `countries` | Countries the item is mainly about (ISO 3166-1 alpha-2), for migration also the countries of origin. | 80.0% (5,443) | 120 |
-| `states_concerned` | German states the item is mainly about. | 50.4% (3,424) | 16 |
-| `event_types` | Types of events reported. | 54.4% (3,701) | 22 |
-| `event_status` | Stage of the main event. | 100.0% (6,800) | 4 |
-| `overall_tone` | Overall tone of the item. | 100.0% (6,800) | 4 |
-| `mentions_demographic_change` | Whether the item refers to demographic change (ageing, shrinking or growing population, low birth rates). | 100.0% (6,800) | 2 |
-| `mentions_inequality` | Whether the item refers to social inequality or a social divide. | 100.0% (6,800) | 2 |
-| `policy_level` | Main level of policy addressed. | 100.0% (6,800) | 6 |
-| `government_involved` | Whether a government or its members act or are addressed. | 100.0% (6,800) | 2 |
-| `frame` | Dominant news frame (Semetko and Valkenburg). | 100.0% (6,800) | 6 |
-| `upcoming_events` | Future events with event_type and date (YYYY-MM-DD). | 4.0% (273) | 152 |
-| `communication_type` | Purpose of a press release; 'Not applicable' for news. | 100.0% (6,800) | 10 |
+| `record_id` | Stable id of the item. Together with revision it identifies a record. | 100.0% (7,200) | 7,200 |
+| `revision` | 0 for the first observation; incremented each time the source changes the item. | 100.0% (7,200) | 1 |
+| `dataset` | Name of the dataset. | 100.0% (7,200) | 1 |
+| `schema_version` | Version of the record schema. | 100.0% (7,200) | 1 |
+| `observed_at` | UTC time at which the pipeline observed this version of the item. Filtering observed_at <= t gives the state of knowledge at time t. | 100.0% (7,200) | 589 |
+| `source_id` | Id of the source (API, configuration file, outlet or press source). | 100.0% (7,200) | 75 |
+| `source_url` | URL of the item or of the API resource it was read from. | 100.0% (7,200) | 7,197 |
+| `license` | License or terms of the source. | 100.0% (7,200) | 1 |
+| `backfilled` | True if the item is older than the start of collection for its dataset, so that observed_at does not reflect when it became public. | 100.0% (7,200) | 1 |
+| `item_dataset` | Dataset of the annotated item. | 100.0% (7,200) | 2 |
+| `item_id` | record_id of the annotated item. | 100.0% (7,200) | 7,197 |
+| `model` | Gemini model that produced the labels. | 100.0% (7,200) | 2 |
+| `extraction_hash` | Hash of the prompt, response schema and model settings. Labels with the same hash were produced under the same conditions. | 100.0% (7,200) | 7 |
+| `content_basis` | Text the model saw: title only, title and teaser, or lead text. | 100.0% (7,200) | 3 |
+| `is_sociodemographic` | Whether the item is about the population, its structure or its living conditions. | 100.0% (7,200) | 2 |
+| `topic` | Main topic. | 100.0% (7,200) | 21 |
+| `topics_secondary` | Further topics, at most two. | 35.7% (2,567) | 21 |
+| `issue_detail` | Specific issue in a few words. | 65.2% (4,697) | 4,078 |
+| `article_type` | Form of the item. | 100.0% (7,200) | 8 |
+| `population_groups` | Groups of the population the item is mainly about. | 50.7% (3,653) | 29 |
+| `group_tone` | How the item presents each of its population groups. | 50.7% (3,653) | 29 |
+| `indicators` | Reported indicators with their reported direction. | 26.0% (1,871) | 41 |
+| `reports_statistics` | Whether the item reports figures of an official statistic, a register, a census or a survey. | 100.0% (7,200) | 2 |
+| `institutions` | Institutions and organizations that act, decide, publish or comment. | 49.4% (3,554) | 31 |
+| `countries` | Countries the item is mainly about (ISO 3166-1 alpha-2), for migration also the countries of origin. | 79.7% (5,736) | 126 |
+| `states_concerned` | German states the item is mainly about. | 50.1% (3,607) | 16 |
+| `event_types` | Types of events reported. | 53.4% (3,848) | 22 |
+| `event_status` | Stage of the main event. | 100.0% (7,200) | 4 |
+| `overall_tone` | Overall tone of the item. | 100.0% (7,200) | 4 |
+| `mentions_demographic_change` | Whether the item refers to demographic change (ageing, shrinking or growing population, low birth rates). | 100.0% (7,200) | 2 |
+| `mentions_inequality` | Whether the item refers to social inequality or a social divide. | 100.0% (7,200) | 2 |
+| `policy_level` | Main level of policy addressed. | 100.0% (7,200) | 6 |
+| `government_involved` | Whether a government or its members act or are addressed. | 100.0% (7,200) | 2 |
+| `frame` | Dominant news frame (Semetko and Valkenburg). | 100.0% (7,200) | 6 |
+| `upcoming_events` | Future events with event_type and date (YYYY-MM-DD). | 4.0% (286) | 155 |
+| `communication_type` | Purpose of a press release; 'Not applicable' for news. | 100.0% (7,200) | 10 |
 
 </details>
 
