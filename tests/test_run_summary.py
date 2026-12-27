@@ -71,7 +71,7 @@ def test_summary_reports_feeds_and_the_cost_of_claude() -> None:
     text = run_summary.build_summary(entry, "success", None, None)
 
     assert "**Feeds:** 320 new items from 60 sources; 300 annotated, 20 stored without labels." in text
-    assert "estimated cost $3.00 at the list prices of claude-sonnet-5-6" in text
+    assert "estimated cost $3.00 at the prices of claude-sonnet-5-6" in text
     assert run_summary.claude_cost("other-model", {"input_tokens": 1}) is None
 
 
@@ -80,3 +80,9 @@ def test_summary_reports_feeds_without_annotation() -> None:
         "items_new": 12, "sources_ok": 5, "beyond_cap": 12, "annotation": "off: ANTHROPIC_API_KEY is not set"}}}}
 
     assert "**Claude:** off: ANTHROPIC_API_KEY is not set." in run_summary.build_summary(entry, "success", None, None)
+
+
+def test_answers_of_message_batches_cost_half() -> None:
+    usage = {"calls": 1, "output_tokens": 1_000_000}
+    counters = {"annotation_model": "claude-sonnet-5-6", "annotation_usage": usage, "annotation_batch_usage": usage}
+    assert run_summary.annotation_cost(counters) == 10.00 + 5.00

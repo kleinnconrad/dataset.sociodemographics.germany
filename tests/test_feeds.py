@@ -63,7 +63,13 @@ class FakeAnnotator:
     def __init__(self, stop_after: Optional[int] = None) -> None:
         self.inputs: list[AnnotationInput] = []
         self.usage = type("Usage", (), {"calls": 0})()
+        self.batch_usage = type("Usage", (), {"calls": 0})()
+        self.prefetched: list[AnnotationInput] = []
         self._stop_after = stop_after
+
+    def prefetch(self, batches: list[list[AnnotationInput]]) -> float:
+        self.prefetched = [item for batch in batches for item in batch]
+        return 600.0
 
     def annotate(self, items: list[AnnotationInput]) -> list[Optional[ItemAnnotation]]:
         if self._stop_after is not None and len(self.inputs) >= self._stop_after:
@@ -336,10 +342,13 @@ def test_batches_are_annotated_in_parallel_and_written_in_order(fake_web, make_c
         for n, title in enumerate(titles)
     ]), content_type="application/rss+xml")
     ctx = make_ctx(claude_concurrency=3)
+    annotator = ParallelAnnotator()
 
-    result = collector(ParallelAnnotator()).collect(ctx, CollectorEntry(first_run=ctx.today))
+    result = collector(annotator).collect(ctx, CollectorEntry(first_run=ctx.today))
 
     assert result.counters["annotated"] == 25
+    assert len(annotator.prefetched) == 25
+    assert ctx.deadline == RUN_STARTED + timedelta(minutes=ctx.settings.run_deadline_minutes + 10)
     assert [item["title"] for item in read_dataset(ctx.settings.output_dir, "press_releases")] == titles
     assert len(read_dataset(ctx.settings.output_dir, "text_annotations")) == 25
 

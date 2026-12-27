@@ -7,6 +7,11 @@ limit, splits a batch in halves when the response is refused or invalid,
 and cleans the validated labels. The returned labels are aligned with the
 input items; an item without usable labels gets None.
 
+``ClaudeAnnotator.prefetch`` requests the labels of a run through the Message
+Batches API, which costs half of the list prices and answers within minutes to
+hours. Requests without an answer after CLAUDE_BATCH_WAIT_MINUTES are
+canceled, which is free of charge, and sent as normal requests.
+
 A ``ClaudeAnnotator`` may be called from several threads at once (see
 CLAUDE_CONCURRENCY); the call budget, the pacing and the usage counters are
 shared between them.
@@ -56,6 +61,9 @@ SDK_MAX_RETRIES = 2
 # Minimum time between the starts of two requests, also with several requests at once
 MIN_CALL_INTERVAL_S = 1.0
 RATE_LIMIT_RETRIES = 3
+BATCH_POLL_INTERVAL_S = 20.0
+# Time that a canceled message batch gets to finish the requests that are already being processed
+BATCH_CANCEL_WAIT_S = 600.0
 DEFAULT_RATE_LIMIT_WAIT_S = 60.0
 MAX_RATE_LIMIT_WAIT_S = 120.0
 MAX_TITLE_CHARS = 300
@@ -393,7 +401,8 @@ class ClaudeAnnotator:
     """Sends batches of items to Claude and returns the cleaned labels.
 
     Attributes:
-        usage (UsageTotals): Calls and tokens of the run so far.
+        usage (UsageTotals): Calls and tokens of the normal requests of the run so far.
+        batch_usage (UsageTotals): Calls and tokens of the answers from the Message Batches API, billed at half price.
         extraction_hash (str): Hash of the prompt, schema and model settings.
     """
 
@@ -430,12 +439,86 @@ class ClaudeAnnotator:
             },
         }
         self.usage = UsageTotals()
+        self.batch_usage = UsageTotals()
+        # Answers of the Message Batches API by prompt, used once by _generate
+        self._prefetched: dict[str, Any] = {}
         self.extraction_hash = extraction_hash(settings)
 
     @property
     def model(self) -> str:
         """The Claude model id."""
         return self._settings.claude_model
+
+    def prefetch(self, batches: Sequence[Sequence[AnnotationInput]]) -> float:
+        """Requests the labels of several batches through the Message Batches API and waits for the answers.
+
+        The answers are used by the following calls of ``annotate`` with the same items. Requests that have
+        no answer after CLAUDE_BATCH_WAIT_MINUTES or that failed are sent as normal requests by these calls.
+
+        Args:
+            batches: The batches as they are passed to ``annotate``.
+
+        Returns:
+            float: Seconds spent waiting.
+        """
+        budget = self._settings.max_claude_calls_per_run - self.usage.calls - self.batch_usage.calls
+        prompts = [build_prompt(items) for items in batches][:max(budget, 0)]
+        if not prompts:
+            return 0.0
+        started = self._clock()
+        try:
+            batch = self._client.messages.batches.create(requests=[
+                {"custom_id": f"request-{number}",
+                 "params": {**self._request_options, "messages": [{"role": "user", "content": prompt}]}}
+                for number, prompt in enumerate(prompts)
+            ])
+            logger.info("Message batch %s with %d requests created.", batch.id, len(prompts))
+            if self._wait_for_batch(batch, started):
+                for entry in self._client.messages.batches.results(batch.id):
+                    if entry.result.type != "succeeded":
+                        logger.warning("Request %s of the message batch: %s.", entry.custom_id, entry.result.type)
+                        continue
+                    message = entry.result.message
+                    self._prefetched[prompts[int(entry.custom_id.removeprefix("request-"))]] = message
+                    self.batch_usage.calls += 1
+                    self.batch_usage.add(message.usage)
+        except anthropic.APIError as e:
+            logger.warning("The message batch failed (%s); the labels are requested with normal requests.", e)
+        waited = self._clock() - started
+        logger.info("Message batch: %d of %d requests answered after %.0f s; %s", self.batch_usage.calls, len(prompts),
+                    waited, vars(self.batch_usage))
+        return waited
+
+    def _wait_for_batch(self, batch: Any, started: float) -> bool:
+        """Waits until a message batch has ended, and cancels it after CLAUDE_BATCH_WAIT_MINUTES.
+
+        Args:
+            batch: The message batch.
+            started: Time of its creation on the clock of the annotator.
+
+        Returns:
+            bool: True if the batch has ended, so that its results can be read.
+        """
+        deadline = started + self._settings.claude_batch_wait_minutes * 60
+        canceled = False
+        while batch.processing_status != "ended":
+            if self._clock() >= deadline:
+                if canceled:
+                    logger.warning("The canceled message batch %s has not ended.", batch.id)
+                    return False
+                logger.warning("Message batch %s has not ended after %d minutes and is canceled.", batch.id,
+                               self._settings.claude_batch_wait_minutes)
+                batch = self._client.messages.batches.cancel(batch.id)
+                canceled = True
+                deadline = self._clock() + BATCH_CANCEL_WAIT_S
+                continue
+            self._sleep(BATCH_POLL_INTERVAL_S)
+            try:
+                batch = self._client.messages.batches.retrieve(batch.id)
+            except (anthropic.APIConnectionError, anthropic.InternalServerError, anthropic.RateLimitError) as e:
+                # The batch is processed further; the next poll reads its status again
+                logger.warning("The status of message batch %s could not be read: %s", batch.id, e)
+        return True
 
     def annotate(self, items: Sequence[AnnotationInput]) -> list[Optional[ItemAnnotation]]:
         """Labels a batch of items.
@@ -490,7 +573,7 @@ class ClaudeAnnotator:
             self._sleep(remaining)
 
     def _generate(self, prompt: str) -> Any:
-        """Calls the model with budget, pacing and rate limit handling.
+        """Returns the prefetched answer or calls the model with budget, pacing and rate limit handling.
 
         Args:
             prompt: The prompt.
@@ -504,11 +587,15 @@ class ClaudeAnnotator:
             FatalRequestError: For other client errors.
             TransientAnnotationError: For server errors, timeouts and connection errors.
         """
+        with self._lock:
+            prefetched = self._prefetched.pop(prompt, None)
+        if prefetched is not None:
+            return prefetched
         waits = 0
         while True:
             # The lock makes the budget check, the pacing and the call count one step across threads
             with self._lock:
-                if self.usage.calls >= self._settings.max_claude_calls_per_run:
+                if self.usage.calls + self.batch_usage.calls >= self._settings.max_claude_calls_per_run:
                     raise CallBudgetExceededError(
                         f"MAX_CLAUDE_CALLS_PER_RUN ({self._settings.max_claude_calls_per_run}) reached"
                     )

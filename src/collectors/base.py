@@ -129,6 +129,14 @@ class RunContext:
         """Current UTC time, used as observed_at of new records."""
         return self._clock()
 
+    def extend_deadline(self, seconds: float) -> None:
+        """Moves the run deadline, so that waiting for the Message Batches API takes no time from the collectors.
+
+        Args:
+            seconds: Seconds spent waiting.
+        """
+        self.deadline += timedelta(seconds=seconds)
+
     def past_deadline(self) -> bool:
         """Tells whether the run deadline has passed.
 

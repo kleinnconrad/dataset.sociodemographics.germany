@@ -611,6 +611,7 @@ class FeedsCollector(Collector):
         if self._annotator is not None:
             counters["annotation_model"] = self._annotator.model
             counters["annotation_usage"] = vars(self._annotator.usage).copy()
+            counters["annotation_batch_usage"] = vars(self._annotator.batch_usage).copy()
         else:
             counters["annotation"] = "off: ANTHROPIC_API_KEY is not set"
         return CollectorResult(counters=dict(counters), error=error, complete=complete and processed)
@@ -666,9 +667,10 @@ class FeedsCollector(Collector):
                  counters: dict[str, Any]) -> tuple[Optional[str], bool]:
         """Fetches pages, annotates in batches and writes the records.
 
-        Up to CLAUDE_CONCURRENCY batches are annotated at the same time while
-        the pages of the next items are fetched; the results are written in
-        the order of the batches. Items that are not annotated, because they
+        The pages of all selected items are fetched first. The labels are then
+        requested in one message batch, and up to CLAUDE_CONCURRENCY requests
+        that it did not answer are sent at the same time; the results are
+        written in the order of the batches. Items that are not annotated, because they
         are beyond the cap, because the annotation stopped or because the run
         deadline passed, are written from the feed data without labels.
 
@@ -731,69 +733,58 @@ class FeedsCollector(Collector):
                     counters["annotated"] += 1
             flush_if_full()
 
-        def write_ready() -> None:
-            """Writes the batches at the head of the queue that are finished."""
-            while in_flight and (in_flight[0][1] is None or in_flight[0][1].done()):
-                write_oldest()
-
-        def submit(executor: ThreadPoolExecutor) -> None:
-            """Sends the pending items to Claude, keeping at most ``concurrency`` batches in flight."""
-            if not pending:
-                return
-            batch = list(pending)
-            pending.clear()
+        def submit(executor: ThreadPoolExecutor, batch: list[Prepared]) -> None:
+            """Annotates a batch, keeping at most ``concurrency`` batches in flight."""
             future = None
             if stop_reason is None and self._annotator is not None:
                 future = executor.submit(self._annotator.annotate, [p.annotation_input for p in batch])
             in_flight.append((batch, future))
             while len(in_flight) > concurrency:
                 write_oldest()
-            write_ready()
 
         leftover: list[Candidate] = []
         processed = True
+        for position, candidate in enumerate(selected):
+            if ctx.past_deadline():
+                leftover = selected[position:]
+                logger.warning("Run deadline reached; %d selected items are stored without labels.", len(leftover))
+                processed = False
+                break
+            source = candidate.source
+            if source.id in excluded_sources:
+                continue
+            store = ctx.seen(PRESS if candidate.is_press else NEWS)
+            if candidate.key in store:
+                continue
+            page: Optional[PageInfo] = None
+            if source.id not in pages_blocked:
+                try:
+                    page = self._fetch_page(ctx, candidate)
+                except TdmReservedError:
+                    health.record_failure(source.id, ctx.today, "text and data mining reserved",
+                                          status="tdm_reserved")
+                    excluded_sources.add(source.id)
+                    pending[:] = [p for p in pending if p.candidate.source.id != source.id]
+                    counters["sources_tdm_reserved"] += 1
+                    continue
+                except BlockedError as e:
+                    logger.warning("Pages of %s are blocked (%s); continuing without pages.", source.id, e)
+                    pages_blocked.add(source.id)
+                    counters["sources_pages_blocked"] += 1
+            counters["pages_fetched" if page else "pages_missing"] += 1
+            prepared = self._prepare(ctx, candidate, page, entry.first_run)
+            canonical_keys = {(source.id, key) for key in prepared.extra_keys}
+            if any(key in store for key in prepared.extra_keys) or canonical_keys & run_canonical_keys:
+                counters["duplicates_canonical"] += 1
+                continue
+            run_canonical_keys.update(canonical_keys)
+            pending.append(prepared)
+        batches = [pending[start:start + BATCH_SIZE] for start in range(0, len(pending), BATCH_SIZE)]
+        if batches and self._annotator is not None:
+            ctx.extend_deadline(self._annotator.prefetch([[p.annotation_input for p in batch] for batch in batches]))
         with ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix="claude") as executor:
-            for position, candidate in enumerate(selected):
-                write_ready()
-                if stop_reason is not None or ctx.past_deadline():
-                    leftover = selected[position:]
-                    if stop_reason is None:
-                        logger.warning("Run deadline reached; %d selected items are stored without labels.",
-                                       len(leftover))
-                        processed = False
-                    break
-                source = candidate.source
-                if source.id in excluded_sources:
-                    continue
-                store = ctx.seen(PRESS if candidate.is_press else NEWS)
-                if candidate.key in store:
-                    continue
-                page: Optional[PageInfo] = None
-                if source.id not in pages_blocked:
-                    try:
-                        page = self._fetch_page(ctx, candidate)
-                    except TdmReservedError:
-                        health.record_failure(source.id, ctx.today, "text and data mining reserved",
-                                              status="tdm_reserved")
-                        excluded_sources.add(source.id)
-                        pending[:] = [p for p in pending if p.candidate.source.id != source.id]
-                        counters["sources_tdm_reserved"] += 1
-                        continue
-                    except BlockedError as e:
-                        logger.warning("Pages of %s are blocked (%s); continuing without pages.", source.id, e)
-                        pages_blocked.add(source.id)
-                        counters["sources_pages_blocked"] += 1
-                counters["pages_fetched" if page else "pages_missing"] += 1
-                prepared = self._prepare(ctx, candidate, page, entry.first_run)
-                canonical_keys = {(source.id, key) for key in prepared.extra_keys}
-                if any(key in store for key in prepared.extra_keys) or canonical_keys & run_canonical_keys:
-                    counters["duplicates_canonical"] += 1
-                    continue
-                run_canonical_keys.update(canonical_keys)
-                pending.append(prepared)
-                if len(pending) >= BATCH_SIZE:
-                    submit(executor)
-            submit(executor)
+            for batch in batches:
+                submit(executor, batch)
             while in_flight:
                 write_oldest()
 

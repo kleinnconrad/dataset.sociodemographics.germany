@@ -2,7 +2,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
-from typing import Any, Callable
+from typing import Any, Callable, Optional
 
 import anthropic
 import httpx2
@@ -70,7 +70,7 @@ class FakeClient:
     def __init__(self, answer: Callable[[str], SimpleNamespace]) -> None:
         self.prompts: list[str] = []
         self.requests: list[dict[str, Any]] = []
-        self.messages = SimpleNamespace(create=self._create)
+        self.messages = SimpleNamespace(create=self._create, batches=None)
         self._answer = answer
 
     def _create(self, **request: Any) -> SimpleNamespace:
@@ -217,6 +217,88 @@ def test_requests_set_the_effort_the_schema_and_no_sampling_values() -> None:
     assert request["output_config"]["format"]["schema"]["additionalProperties"] is False
     assert request["system"][0]["cache_control"] == {"type": "ephemeral"}
     assert not {"temperature", "top_p", "top_k", "thinking"} & request.keys()
+
+
+class FakeBatches:
+    """Fake Message Batches API that ends a batch after a number of polls or, if it does not end, when canceled."""
+
+    def __init__(self, answers: list[Optional[SimpleNamespace]], polls: Optional[int]) -> None:
+        self.answers = answers
+        self.polls = polls
+        self.requests: list[dict[str, Any]] = []
+        self.canceled = False
+
+    def _batch(self, status: str) -> SimpleNamespace:
+        return SimpleNamespace(id="batch", processing_status=status)
+
+    def create(self, requests: list[dict[str, Any]]) -> SimpleNamespace:
+        self.requests = requests
+        return self._batch("in_progress")
+
+    def retrieve(self, batch_id: str) -> SimpleNamespace:
+        if self.polls is not None:
+            self.polls -= 1
+            if self.polls == 1:
+                raise api_error(anthropic.OverloadedError, 529)
+        return self._batch("ended" if self.canceled or self.polls == 0 else "in_progress")
+
+    def cancel(self, batch_id: str) -> SimpleNamespace:
+        self.canceled = True
+        return self._batch("canceling")
+
+    def results(self, batch_id: str) -> list[SimpleNamespace]:
+        # The results have no fixed order
+        return [SimpleNamespace(custom_id=request["custom_id"], result=SimpleNamespace(
+                    type="succeeded" if answer else "canceled", message=answer))
+                for request, answer in reversed(list(zip(self.requests, self.answers)))]
+
+
+def batch_annotator(batches: Any) -> tuple[ClaudeAnnotator, FakeClient]:
+    """Returns an annotator with a fake Message Batches API and a clock that advances while it sleeps."""
+    now = [0.0]
+
+    def sleep(seconds: float) -> None:
+        now[0] += seconds
+
+    client = FakeClient(lambda prompt: response([label(1)]))
+    client.messages.batches = batches
+    return ClaudeAnnotator(Settings(), client=client, sleep=sleep, clock=lambda: now[0]), client
+
+
+def test_prefetched_answers_replace_the_requests() -> None:
+    batches = FakeBatches([response([label(1)]), response([label(2), label(1)])], polls=3)
+    claude, client = batch_annotator(batches)
+
+    assert claude.prefetch([items(1), items(2)]) == 60.0
+    labels = claude.annotate(items(1)) + claude.annotate(items(2))
+
+    assert all(label is not None for label in labels) and len(labels) == 3
+    assert client.prompts == [] and claude.usage.calls == 0
+    assert claude.batch_usage.calls == 2 and claude.batch_usage.output_tokens == 1_000
+    assert batches.requests[0]["params"]["output_config"]["effort"] == "low"
+
+
+def test_a_slow_message_batch_is_canceled_and_its_open_requests_are_sent_normally() -> None:
+    batches = FakeBatches([response([label(1)]), None], polls=None)
+    claude, client = batch_annotator(batches)
+
+    waited = claude.prefetch([items(1), items(2)])
+    claude.annotate(items(1))
+    claude.annotate(items(2))
+
+    assert batches.canceled and 3600 <= waited < 3700
+    assert len(client.prompts) == 1 and claude.usage.calls == claude.batch_usage.calls == 1
+
+
+def test_a_rejected_message_batch_falls_back_to_normal_requests() -> None:
+    def create(requests: list[dict[str, Any]]) -> SimpleNamespace:
+        raise api_error(anthropic.BadRequestError, 400)
+
+    claude, client = batch_annotator(SimpleNamespace(create=create))
+
+    claude.prefetch([items(1)])
+    assert claude.annotate(items(1))[0] is not None
+    assert len(client.prompts) == 1
 
 
 def test_usage_counts_the_tokens_of_all_calls() -> None:

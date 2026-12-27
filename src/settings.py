@@ -108,6 +108,8 @@ class Settings:
         max_annotations_per_run (int): Maximum number of news articles and press
             releases annotated in one run; further items are stored without labels.
         claude_concurrency (int): Number of Claude requests sent at the same time.
+        claude_batch_wait_minutes (int): Minutes to wait for the answers of the Message Batches API; the
+            requests without an answer are then sent as normal requests.
         news_lookback_hours (int): Feed and sitemap items published longer ago
             are ignored.
         fetch_pages (bool): Whether article pages are fetched for metadata and
@@ -123,6 +125,7 @@ class Settings:
     max_claude_calls_per_run: int = 50
     max_annotations_per_run: int = 400
     claude_concurrency: int = 4
+    claude_batch_wait_minutes: int = 60
     news_lookback_hours: int = 96
     fetch_pages: bool = True
     collectors: Optional[tuple[str, ...]] = None
@@ -150,6 +153,7 @@ class Settings:
             max_claude_calls_per_run=_env_int("MAX_CLAUDE_CALLS_PER_RUN", cls.max_claude_calls_per_run),
             max_annotations_per_run=_env_int("MAX_ANNOTATIONS_PER_RUN", cls.max_annotations_per_run),
             claude_concurrency=_env_int("CLAUDE_CONCURRENCY", cls.claude_concurrency),
+            claude_batch_wait_minutes=_env_int("CLAUDE_BATCH_WAIT_MINUTES", cls.claude_batch_wait_minutes),
             news_lookback_hours=_env_int("NEWS_LOOKBACK_HOURS", cls.news_lookback_hours),
             fetch_pages=_env_bool("NEWS_FETCH_PAGES", cls.fetch_pages),
             collectors=collectors,

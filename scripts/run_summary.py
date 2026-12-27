@@ -26,6 +26,8 @@ logger = logging.getLogger(__name__)
 SERIES_COLLECTORS = ("ecb", "eurostat")
 # List prices of the Claude API in USD per million tokens, as of December 2026; the output includes the thinking.
 # Update them when the prices change or the pipeline uses another model.
+# The Message Batches API costs BATCH_PRICE_FACTOR times the list prices.
+BATCH_PRICE_FACTOR = 0.5
 CLAUDE_PRICES_USD_PER_M: dict[str, dict[str, float]] = {
     "claude-sonnet-5-6": {"input_tokens": 2.00, "cache_write_tokens": 2.50, "cache_read_tokens": 0.10,
                           "output_tokens": 10.00},
@@ -76,6 +78,21 @@ def claude_cost(model: Optional[str], usage: dict[str, Any]) -> Optional[float]:
     if prices is None:
         return None
     return sum(usage.get(kind, 0) * price for kind, price in prices.items()) / 1_000_000
+
+
+def annotation_cost(counters: dict[str, Any]) -> Optional[float]:
+    """Estimates the cost of the annotation of a run, including the answers of the Message Batches API.
+
+    Args:
+        counters: The counters of the feeds collector.
+
+    Returns:
+        Optional[float]: The cost in USD, or None if no price is known for the model.
+    """
+    model = counters.get("annotation_model")
+    cost = claude_cost(model, counters.get("annotation_usage") or {})
+    batch_cost = claude_cost(model, counters.get("annotation_batch_usage") or {})
+    return None if cost is None or batch_cost is None else cost + BATCH_PRICE_FACTOR * batch_cost
 
 
 def build_summary(entry: Optional[dict[str, Any]], conclusion: str, run_url: Optional[str],
@@ -133,13 +150,16 @@ def build_summary(entry: Optional[dict[str, Any]], conclusion: str, run_url: Opt
     usage = counters.get("annotation_usage")
     if usage:
         model = counters.get("annotation_model")
-        cost = claude_cost(model, usage)
-        cost_text = (f"estimated cost ${cost:.2f} at the list prices of {model}" if cost is not None
+        cost = annotation_cost(counters)
+        cost_text = (f"estimated cost ${cost:.2f} at the prices of {model}" if cost is not None
                      else f"no price known for {model}")
-        read = usage.get("input_tokens", 0) + usage.get("cache_write_tokens", 0) + usage.get("cache_read_tokens", 0)
-        lines.append(f"**Claude:** {usage.get('calls', 0)} calls; {read:,} input tokens "
-                     f"({usage.get('cache_read_tokens', 0):,} from the cache) and {usage.get('output_tokens', 0):,} "
-                     f"output tokens ({usage.get('thinking_tokens', 0):,} for thinking); {cost_text}.")
+        batch = counters.get("annotation_batch_usage") or {}
+        total = {kind: usage.get(kind, 0) + batch.get(kind, 0) for kind in (*usage, *batch)}
+        read = sum(total.get(kind, 0) for kind in ("input_tokens", "cache_write_tokens", "cache_read_tokens"))
+        lines.append(f"**Claude:** {total.get('calls', 0)} calls, {batch.get('calls', 0)} of them in message batches at "
+                     f"half price; {read:,} input tokens ({total.get('cache_read_tokens', 0):,} from the cache) and "
+                     f"{total.get('output_tokens', 0):,} output tokens ({total.get('thinking_tokens', 0):,} for "
+                     f"thinking); {cost_text}.")
     elif counters.get("annotation"):
         lines.append(f"**Claude:** {counters['annotation']}.")
     return "\n".join(lines) + "\n"

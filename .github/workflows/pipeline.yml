@@ -42,8 +42,9 @@ concurrency:
 jobs:
   run-pipeline:
     runs-on: ubuntu-latest
-    # The pipeline starts no new work after RUN_DEADLINE_MINUTES, so that the data is committed before the timeout
-    timeout-minutes: ${{ inputs.mode == 'backfill' && 90 || 30 }}
+    # The pipeline starts no new work after RUN_DEADLINE_MINUTES, so that the data is committed before the timeout.
+    # Waiting for the message batch of the annotation (at most 60 minutes, and 10 to cancel it) is added to it.
+    timeout-minutes: ${{ inputs.mode == 'backfill' && 90 || 105 }}
     permissions:
       contents: write
     env:
