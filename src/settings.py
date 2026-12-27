@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_CLAUDE_MODEL = "claude-sonnet-5-6"
 USER_AGENT = ("GermanSociodemographicsDataset/0.1 "
               "(+https://github.com/kleinnconrad/dataset.sociodemographics.germany)")
 
@@ -100,14 +100,14 @@ class Settings:
             before its timeout.
         full_check_days (int): A catalog entry whose dataset the provider reports
             as unchanged is fetched again after this many days at the latest.
-        gemini_model (str): Gemini model id used for the annotation.
-        gemini_api_key (Optional[str]): Gemini API key; None stores the news items
+        claude_model (str): Claude model id used for the annotation.
+        anthropic_api_key (Optional[str]): Key of the Claude API; None stores the news items
             and press releases without annotation.
-        max_gemini_calls_per_run (int): Upper bound for Gemini calls in one run,
+        max_claude_calls_per_run (int): Upper bound for Claude calls in one run,
             including retries.
         max_annotations_per_run (int): Maximum number of news articles and press
             releases annotated in one run; further items are stored without labels.
-        gemini_concurrency (int): Number of Gemini requests sent at the same time.
+        claude_concurrency (int): Number of Claude requests sent at the same time.
         news_lookback_hours (int): Feed and sitemap items published longer ago
             are ignored.
         fetch_pages (bool): Whether article pages are fetched for metadata and
@@ -118,11 +118,11 @@ class Settings:
     """
     run_deadline_minutes: int = 25
     full_check_days: int = 28
-    gemini_model: str = DEFAULT_GEMINI_MODEL
-    gemini_api_key: Optional[str] = None
-    max_gemini_calls_per_run: int = 50
+    claude_model: str = DEFAULT_CLAUDE_MODEL
+    anthropic_api_key: Optional[str] = None
+    max_claude_calls_per_run: int = 50
     max_annotations_per_run: int = 400
-    gemini_concurrency: int = 4
+    claude_concurrency: int = 4
     news_lookback_hours: int = 96
     fetch_pages: bool = True
     collectors: Optional[tuple[str, ...]] = None
@@ -145,11 +145,11 @@ class Settings:
         return cls(
             run_deadline_minutes=_env_int("RUN_DEADLINE_MINUTES", cls.run_deadline_minutes),
             full_check_days=_env_int("FULL_CHECK_DAYS", cls.full_check_days),
-            gemini_model=os.getenv("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL,
-            gemini_api_key=_env_secret("GEMINI_API_KEY"),
-            max_gemini_calls_per_run=_env_int("MAX_GEMINI_CALLS_PER_RUN", cls.max_gemini_calls_per_run),
+            claude_model=os.getenv("CLAUDE_MODEL", "").strip() or DEFAULT_CLAUDE_MODEL,
+            anthropic_api_key=_env_secret("ANTHROPIC_API_KEY"),
+            max_claude_calls_per_run=_env_int("MAX_CLAUDE_CALLS_PER_RUN", cls.max_claude_calls_per_run),
             max_annotations_per_run=_env_int("MAX_ANNOTATIONS_PER_RUN", cls.max_annotations_per_run),
-            gemini_concurrency=_env_int("GEMINI_CONCURRENCY", cls.gemini_concurrency),
+            claude_concurrency=_env_int("CLAUDE_CONCURRENCY", cls.claude_concurrency),
             news_lookback_hours=_env_int("NEWS_LOOKBACK_HOURS", cls.news_lookback_hours),
             fetch_pages=_env_bool("NEWS_FETCH_PAGES", cls.fetch_pages),
             collectors=collectors,

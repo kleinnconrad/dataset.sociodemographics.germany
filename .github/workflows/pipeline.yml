@@ -29,7 +29,7 @@ on:
         required: false
         default: ''
       max_annotations:
-        description: 'Maximum number of news articles and press releases annotated with Gemini; empty uses the default of 400'
+        description: 'Maximum number of news articles and press releases annotated with Claude; empty uses the default of 400'
         type: string
         required: false
         default: ''
@@ -78,11 +78,11 @@ jobs:
         fi
 
     # The accounts of the GENESIS databases are optional; without them the genesis collector counts its tables as
-    # no_access. The Gemini API key is optional; without it the news items and press releases are stored without
+    # no_access. The Claude API key is optional; without it the news items and press releases are stored without
     # annotation. Secrets are not passed to workflows of pull requests from forks.
     - name: Execute Pipeline
       env:
-        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         GENESIS_TOKEN: ${{ secrets.GENESIS_TOKEN }}
         GENESIS_PASSWORD: ${{ secrets.GENESIS_PASSWORD }}
         REGIONALSTATISTIK_TOKEN: ${{ secrets.REGIONALSTATISTIK_TOKEN }}

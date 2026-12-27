@@ -14,7 +14,7 @@ from typing import Optional
 
 from dotenv import load_dotenv
 
-from annotation import GeminiAnnotator
+from annotation import ClaudeAnnotator
 from pipeline import COLLECTOR_ORDER, build_collectors, run_pipeline
 from settings import Settings
 
@@ -50,7 +50,7 @@ def parse_args(argv: Optional[list[str]]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Runs the German sociodemographics dataset pipeline.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true",
-                      help="fetch the series and read the feeds without fetching pages, calling Gemini or writing "
+                      help="fetch the series and read the feeds without fetching pages, calling Claude or writing "
                            "data or state")
     mode.add_argument("--backfill", action="store_true",
                       help="fetch every catalog entry, also those whose dataset is unchanged, without run intervals")
@@ -95,10 +95,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     feeds_selected = settings.collectors is None or "feeds" in settings.collectors
     annotator = None
     if feeds_selected and not args.dry_run:
-        if settings.gemini_api_key:
-            annotator = GeminiAnnotator(settings)
+        if settings.anthropic_api_key:
+            annotator = ClaudeAnnotator(settings)
         else:
-            logger.warning("GEMINI_API_KEY is not set; news items and press releases are stored without labels.")
+            logger.warning("ANTHROPIC_API_KEY is not set; news items and press releases are stored without labels.")
     logger.info("Output folder: %s; run deadline after %d minutes.", settings.output_dir.resolve(),
                 settings.run_deadline_minutes)
     summary = run_pipeline(settings, build_collectors(annotator), dry_run=args.dry_run, backfill=args.backfill)

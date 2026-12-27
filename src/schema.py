@@ -6,11 +6,11 @@ series of the SDMX providers are stored as vintages
 (``SociodemographicSeriesRecord``); sources that overwrite or remove what they
 published are stored as snapshots of their published content
 (``SnapshotRecord``); news articles and press releases are stored as events
-with their metadata, and their Gemini labels separately
+with their metadata, and their labels by a language model separately
 (``TextAnnotationRecord``). Vocabularies are ``Literal`` aliases, so that the
-stored values are validated and the README can list them; google-genai drops
-the field descriptions of ``Enum`` classes when it builds the response schema.
-The models that Gemini fills (``ItemAnnotation`` and its parts) are separate
+stored values are validated and the README and the response schema can list
+them.
+The models that Claude fills (``ItemAnnotation`` and its parts) are separate
 from the stored records. All their fields are required; absence is expressed
 with "Not stated", "Not applicable", an empty list or null.
 """
@@ -119,10 +119,10 @@ CommunicationType = Literal["Statistical release", "Study or report", "Policy pr
 
 
 # ---------------------------------------------------------------------------
-# Models filled by Gemini
+# Models filled by Claude
 # ---------------------------------------------------------------------------
 # Long vocabularies are plain strings in these models, with the allowed values in the description:
-# a response schema with many enumerations exceeds the limit of constrained decoding of the Gemini API.
+# a response schema with many enumerations can exceed the complexity limit of structured outputs.
 # The annotation keeps only values of the vocabulary (annotation.clean_annotation); the stored
 # records validate them against the Literal types.
 
@@ -335,10 +335,10 @@ class PressReleaseRecord(RecordBase):
 
 
 class TextAnnotationRecord(RecordBase):
-    """Gemini labels of one news article or press release."""
+    """Labels of one news article or press release, assigned by a language model."""
     item_dataset: ItemDataset = Field(description="Dataset of the annotated item.")
     item_id: str = Field(description="record_id of the annotated item.")
-    model: str = Field(description="Gemini model that produced the labels.")
+    model: str = Field(description="Language model that produced the labels.")
     extraction_hash: str = Field(description="Hash of the prompt, response schema and model settings. Labels with the same hash were produced under the same conditions.")
     content_basis: ContentBasis = Field(description="Text the model saw: title only, title and teaser, or lead text.")
     is_sociodemographic: bool = Field(description="Whether the item is about the population, its structure or its living conditions.")

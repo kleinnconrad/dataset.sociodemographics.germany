@@ -1,14 +1,14 @@
 """
-Labels news articles and press releases on sociodemographic topics with Google Gemini.
+Labels news articles and press releases on sociodemographic topics with Claude.
 
 One request covers a batch of up to BATCH_SIZE items (title, teaser and lead
-text). The module paces the requests, tells per-day from per-minute quota
-errors, splits a batch in halves when the response is blocked or invalid,
+text). The module paces the requests, tells an exhausted credit from a rate
+limit, splits a batch in halves when the response is refused or invalid,
 and cleans the validated labels. The returned labels are aligned with the
 input items; an item without usable labels gets None.
 
-A ``GeminiAnnotator`` may be called from several threads at once (see
-GEMINI_CONCURRENCY); the call budget, the pacing and the usage counters are
+A ``ClaudeAnnotator`` may be called from several threads at once (see
+CLAUDE_CONCURRENCY); the call budget, the pacing and the usage counters are
 shared between them.
 """
 import hashlib
@@ -24,9 +24,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Optional, get_args
 
-import httpx
-from google import genai
-from google.genai import errors, types
+import anthropic
 from pydantic import ValidationError
 
 from schema import (
@@ -46,19 +44,20 @@ from settings import Settings
 logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 10
-# MINIMAL is the lowest thinking level of Gemini 3 and later models: the labels are a classification of short
-# texts, and thinking tokens are billed as output. These models ignore custom sampling values (temperature,
-# top-k, top-p), and Gemini 2.5 models reject a thinking level.
-THINKING_LEVEL: Optional[types.ThinkingLevel] = types.ThinkingLevel.MINIMAL
-# A batch of ten items takes 10 to 20 seconds; the timeout bounds the time a run needs after its deadline
-REQUEST_TIMEOUT_MS = 60_000
-SDK_RETRY_STATUS_CODES = [408, 500, 502, 503, 504]
-SDK_RETRY_ATTEMPTS = 3
+# The labels are a classification of short texts. The thinking of Claude Sonnet 5.6 cannot be turned off; the
+# effort controls it, and thinking tokens are billed as output.
+EFFORT = "low"
+# About twice the output of a batch of ten items with many labels; thinking counts towards this limit
+MAX_OUTPUT_TOKENS = 16_000
+# A batch of ten items takes about a minute; the timeout bounds the time a run needs after its deadline
+REQUEST_TIMEOUT_S = 150.0
+# The SDK repeats requests after connection errors, 408, 409, 429 and 5xx responses
+SDK_MAX_RETRIES = 2
 # Minimum time between the starts of two requests, also with several requests at once
 MIN_CALL_INTERVAL_S = 1.0
-PER_MINUTE_QUOTA_RETRIES = 3
-DEFAULT_QUOTA_WAIT_S = 60.0
-MAX_QUOTA_WAIT_S = 120.0
+RATE_LIMIT_RETRIES = 3
+DEFAULT_RATE_LIMIT_WAIT_S = 60.0
+MAX_RATE_LIMIT_WAIT_S = 120.0
 MAX_TITLE_CHARS = 300
 MAX_TEASER_CHARS = 600
 MAX_LEAD_CHARS = 1500
@@ -114,11 +113,11 @@ class RunStopError(Exception):
 
 
 class QuotaExhaustedError(RunStopError):
-    """The per-day quota is exhausted, or the per-minute quota did not recover after several waits."""
+    """The credit or the spend limit of the organization is used up, or a rate limit did not recover after several waits."""
 
 
 class CallBudgetExceededError(RunStopError):
-    """The run reached MAX_GEMINI_CALLS_PER_RUN."""
+    """The run reached MAX_CLAUDE_CALLS_PER_RUN."""
 
 
 class FatalRequestError(RunStopError):
@@ -154,55 +153,53 @@ class UsageTotals:
     """Number of calls and tokens used in a run.
 
     Attributes:
-        calls (int): Requests sent, including retries.
-        prompt_tokens (int): Input tokens.
-        output_tokens (int): Tokens of the visible response.
-        thinking_tokens (int): Tokens the model used for thinking.
-        total_tokens (int): All tokens as reported by the API.
+        calls (int): Requests sent; repetitions by the SDK are not counted.
+        input_tokens (int): Input tokens at the full price, without the cached prefix.
+        cache_write_tokens (int): Input tokens written to the prompt cache.
+        cache_read_tokens (int): Input tokens read from the prompt cache.
+        output_tokens (int): Output tokens, including the thinking tokens.
+        thinking_tokens (int): The part of the output tokens that the model used for thinking.
     """
     calls: int = 0
-    prompt_tokens: int = 0
+    input_tokens: int = 0
+    cache_write_tokens: int = 0
+    cache_read_tokens: int = 0
     output_tokens: int = 0
     thinking_tokens: int = 0
-    total_tokens: int = 0
 
-    def add(self, usage_metadata: Any) -> None:
+    def add(self, usage: Any) -> None:
         """Adds the token counts of one response.
 
         Args:
-            usage_metadata: The ``usage_metadata`` of a response; may be None.
+            usage: The ``usage`` of a response; may be None.
         """
-        if usage_metadata is None:
+        if usage is None:
             return
-        self.prompt_tokens += getattr(usage_metadata, "prompt_token_count", None) or 0
-        self.output_tokens += getattr(usage_metadata, "candidates_token_count", None) or 0
-        self.thinking_tokens += getattr(usage_metadata, "thoughts_token_count", None) or 0
-        self.total_tokens += getattr(usage_metadata, "total_token_count", None) or 0
+        self.input_tokens += getattr(usage, "input_tokens", None) or 0
+        self.cache_write_tokens += getattr(usage, "cache_creation_input_tokens", None) or 0
+        self.cache_read_tokens += getattr(usage, "cache_read_input_tokens", None) or 0
+        self.output_tokens += getattr(usage, "output_tokens", None) or 0
+        details = getattr(usage, "output_tokens_details", None)
+        self.thinking_tokens += getattr(details, "thinking_tokens", None) or 0
 
 
-def create_client(api_key: Optional[str] = None, timeout_ms: int = REQUEST_TIMEOUT_MS) -> genai.Client:
-    """Creates the Gemini client with timeout and retry options.
+def create_client(api_key: Optional[str] = None, timeout_s: float = REQUEST_TIMEOUT_S) -> anthropic.Anthropic:
+    """Creates the client of the Claude API with timeout and retry options.
 
     Args:
-        api_key: API key; defaults to the GEMINI_API_KEY environment variable.
-        timeout_ms: Timeout per request attempt in milliseconds.
+        api_key: API key; defaults to the ANTHROPIC_API_KEY environment variable.
+        timeout_s: Timeout per request attempt in seconds.
 
     Returns:
-        genai.Client: The configured client.
+        anthropic.Anthropic: The configured client.
 
     Raises:
         ValueError: If no API key is available.
     """
-    key = api_key or os.getenv("GEMINI_API_KEY")
+    key = api_key or os.getenv("ANTHROPIC_API_KEY")
     if not key:
-        raise ValueError("GEMINI_API_KEY is not set")
-    return genai.Client(
-        api_key=key,
-        http_options=types.HttpOptions(
-            timeout=timeout_ms,
-            retry_options=types.HttpRetryOptions(attempts=SDK_RETRY_ATTEMPTS, http_status_codes=SDK_RETRY_STATUS_CODES),
-        ),
-    )
+        raise ValueError("ANTHROPIC_API_KEY is not set")
+    return anthropic.Anthropic(api_key=key, timeout=timeout_s, max_retries=SDK_MAX_RETRIES)
 
 
 def extraction_hash(settings: Settings) -> str:
@@ -219,11 +216,11 @@ def extraction_hash(settings: Settings) -> str:
         "item_template": ITEM_TEMPLATE,
         "prompt_template": PROMPT_TEMPLATE,
         "schema": describe_models(ANNOTATION_MODELS, include_descriptions=True),
-        "model": settings.gemini_model,
-        "thinking_level": THINKING_LEVEL,
+        "model": settings.claude_model,
+        "effort": EFFORT,
         "batch_size": BATCH_SIZE,
         "max_chars": [MAX_TITLE_CHARS, MAX_TEASER_CHARS, MAX_LEAD_CHARS],
-        "google_genai": importlib.metadata.version("google-genai"),
+        "anthropic": importlib.metadata.version("anthropic"),
     }
     payload = json.dumps(parts, sort_keys=True).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()[:16]
@@ -255,68 +252,46 @@ def build_prompt(items: Sequence[AnnotationInput]) -> str:
     return PROMPT_TEMPLATE.format(count=len(items), items="\n".join(blocks))
 
 
-def _parse_duration_s(value: Any) -> Optional[float]:
-    """Parses a protobuf duration such as ``"43s"``; returns None if it cannot be parsed."""
-    if not isinstance(value, str):
-        return None
-    match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)s\s*", value)
-    return float(match.group(1)) if match else None
-
-
-def classify_quota_error(error: errors.APIError) -> tuple[bool, Optional[float]]:
-    """Reads the details of a 429 error.
+def rate_limit_wait_s(error: anthropic.RateLimitError) -> Optional[float]:
+    """Returns how long to wait after a 429 response.
 
     Args:
         error: The API error.
 
     Returns:
-        tuple[bool, Optional[float]]: Whether a per-day quota is exhausted, and
-        the suggested wait in seconds, if the response contains one.
+        Optional[float]: Seconds to wait, at most MAX_RATE_LIMIT_WAIT_S; None if the
+        monthly spend limit is reached, so that waiting does not help.
     """
-    body = error.details if isinstance(error.details, dict) else {}
-    error_body = body.get("error", {}) if isinstance(body.get("error"), dict) else {}
-    per_day = False
-    retry_after = None
-    for item in error_body.get("details") or []:
-        if not isinstance(item, dict):
-            continue
-        kind = str(item.get("@type", ""))
-        if kind.endswith("QuotaFailure"):
-            for violation in item.get("violations") or []:
-                if isinstance(violation, dict) and "PerDay" in str(violation.get("quotaId", "")):
-                    per_day = True
-        elif kind.endswith("RetryInfo"):
-            retry_after = _parse_duration_s(item.get("retryDelay"))
-    return per_day, retry_after
+    if error.error_code == "enforced_spend_limit_reached":
+        return None
+    try:
+        wait = float(error.response.headers.get("retry-after", ""))
+    except ValueError:
+        wait = DEFAULT_RATE_LIMIT_WAIT_S
+    return min(max(wait, 1.0), MAX_RATE_LIMIT_WAIT_S)
 
 
 def parse_response(response: Any) -> AnnotationBatch:
     """Validates a response and returns the labels.
 
     Args:
-        response: The ``GenerateContentResponse``.
+        response: The ``Message`` returned by the API.
 
     Returns:
         AnnotationBatch: The validated model output.
 
     Raises:
-        _UnusableResponse: If the prompt was blocked, generation did not finish
+        _UnusableResponse: If the model refused, generation did not finish
             normally, the text is empty, or the JSON does not match the schema.
     """
-    feedback = getattr(response, "prompt_feedback", None)
-    if feedback is not None and getattr(feedback, "block_reason", None):
-        raise _UnusableResponse(f"prompt blocked ({feedback.block_reason})")
-    candidates = getattr(response, "candidates", None) or []
-    if not candidates:
-        raise _UnusableResponse("no candidates")
-    finish_reason = getattr(candidates[0], "finish_reason", None)
-    if finish_reason is not None and finish_reason != types.FinishReason.STOP:
-        raise _UnusableResponse(f"finish reason {finish_reason}")
-    text = getattr(response, "text", None)
-    if not text:
+    if response.stop_reason != "end_turn":
+        raise _UnusableResponse(f"stop reason {response.stop_reason}")
+    # Thinking blocks precede the text block with the JSON
+    texts = [block.text for block in response.content if block.type == "text"]
+    if not texts or not texts[-1]:
         raise _UnusableResponse("empty response text")
     try:
-        return AnnotationBatch.model_validate_json(text)
+        return AnnotationBatch.model_validate_json(texts[-1])
     except ValidationError as e:
         raise _UnusableResponse(f"response failed validation ({e.error_count()} errors)") from e
 
@@ -414,8 +389,8 @@ def clean_annotation(annotation: ItemAnnotation, kind: str, published: Optional[
     })
 
 
-class GeminiAnnotator:
-    """Sends batches of items to Gemini and returns the cleaned labels.
+class ClaudeAnnotator:
+    """Sends batches of items to Claude and returns the cleaned labels.
 
     Attributes:
         usage (UsageTotals): Calls and tokens of the run so far.
@@ -433,33 +408,34 @@ class GeminiAnnotator:
 
         Args:
             settings: The run settings.
-            client: A ``genai.Client`` or a compatible test double; created from the
+            client: An ``anthropic.Anthropic`` client or a compatible test double; created from the
                 settings' API key if omitted.
             sleep: Function used to wait; replaceable in tests.
             clock: Monotonic clock in seconds; replaceable in tests.
         """
         self._settings = settings
-        self._client = client if client is not None else create_client(settings.gemini_api_key)
+        self._client = client if client is not None else create_client(settings.anthropic_api_key)
         self._sleep = sleep
         self._clock = clock
         self._lock = threading.Lock()
         self._last_call_at: Optional[float] = None
-        self._config = types.GenerateContentConfig(
-            system_instruction=SYSTEM_INSTRUCTION,
-            response_mime_type="application/json",
-            response_schema=AnnotationBatch,
-            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-            thinking_config=(
-                types.ThinkingConfig(thinking_level=THINKING_LEVEL) if THINKING_LEVEL is not None else None
-            ),
-        )
+        self._request_options: dict[str, Any] = {
+            "model": settings.claude_model,
+            "max_tokens": MAX_OUTPUT_TOKENS,
+            # The instruction and the schema are the same in every request and are read from the prompt cache
+            "system": [{"type": "text", "text": SYSTEM_INSTRUCTION, "cache_control": {"type": "ephemeral"}}],
+            "output_config": {
+                "effort": EFFORT,
+                "format": {"type": "json_schema", "schema": anthropic.transform_schema(AnnotationBatch)},
+            },
+        }
         self.usage = UsageTotals()
         self.extraction_hash = extraction_hash(settings)
 
     @property
     def model(self) -> str:
-        """The Gemini model id."""
-        return self._settings.gemini_model
+        """The Claude model id."""
+        return self._settings.claude_model
 
     def annotate(self, items: Sequence[AnnotationInput]) -> list[Optional[ItemAnnotation]]:
         """Labels a batch of items.
@@ -474,7 +450,7 @@ class GeminiAnnotator:
         Raises:
             ValueError: If no items or too many items are passed.
             TransientAnnotationError: If a server error or timeout persisted.
-            RunStopError: If the quota, the call budget or a client error ends the annotation.
+            RunStopError: If the credit, a rate limit, the call budget or a client error ends the annotation.
         """
         if not items:
             raise ValueError("annotate() needs at least one item")
@@ -514,61 +490,60 @@ class GeminiAnnotator:
             self._sleep(remaining)
 
     def _generate(self, prompt: str) -> Any:
-        """Calls the model with budget, pacing and quota handling.
+        """Calls the model with budget, pacing and rate limit handling.
 
         Args:
             prompt: The prompt.
 
         Returns:
-            The ``GenerateContentResponse``.
+            The ``Message`` returned by the API.
 
         Raises:
             CallBudgetExceededError: If the call budget of the run is used up.
-            QuotaExhaustedError: If the per-day quota is exhausted or the per-minute quota does not recover.
-            FatalRequestError: For client errors other than 429.
-            TransientAnnotationError: For server errors and timeouts.
+            QuotaExhaustedError: If the credit or spend limit is used up or a rate limit does not recover.
+            FatalRequestError: For other client errors.
+            TransientAnnotationError: For server errors, timeouts and connection errors.
         """
-        quota_waits = 0
+        waits = 0
         while True:
             # The lock makes the budget check, the pacing and the call count one step across threads
             with self._lock:
-                if self.usage.calls >= self._settings.max_gemini_calls_per_run:
+                if self.usage.calls >= self._settings.max_claude_calls_per_run:
                     raise CallBudgetExceededError(
-                        f"MAX_GEMINI_CALLS_PER_RUN ({self._settings.max_gemini_calls_per_run}) reached"
+                        f"MAX_CLAUDE_CALLS_PER_RUN ({self._settings.max_claude_calls_per_run}) reached"
                     )
                 self._wait_for_slot()
                 self.usage.calls += 1
                 call_number = self.usage.calls
                 self._last_call_at = self._clock()
             try:
-                response = self._client.models.generate_content(
-                    model=self._settings.gemini_model, contents=prompt, config=self._config
+                response = self._client.messages.create(
+                    messages=[{"role": "user", "content": prompt}], **self._request_options
                 )
-            except errors.ClientError as e:
-                if e.code != 429:
-                    raise FatalRequestError(f"Gemini rejected the request: {e}") from e
-                per_day, retry_after = classify_quota_error(e)
-                if per_day:
-                    raise QuotaExhaustedError(f"Per-day quota exhausted: {e.message}") from e
-                if quota_waits >= PER_MINUTE_QUOTA_RETRIES:
-                    raise QuotaExhaustedError(f"Quota still exhausted after {quota_waits} waits: {e.message}") from e
-                quota_waits += 1
-                wait = min(retry_after or DEFAULT_QUOTA_WAIT_S, MAX_QUOTA_WAIT_S)
-                logger.warning("Per-minute quota reached. Waiting %.0f s before retry %d.", wait, quota_waits)
+            except anthropic.RateLimitError as e:
+                wait = rate_limit_wait_s(e)
+                if wait is None:
+                    raise QuotaExhaustedError(f"Spend limit reached: {e.message}") from e
+                if waits >= RATE_LIMIT_RETRIES:
+                    raise QuotaExhaustedError(f"Rate limit still exceeded after {waits} waits: {e.message}") from e
+                waits += 1
+                logger.warning("Rate limit reached. Waiting %.0f s before retry %d.", wait, waits)
                 self._sleep(wait)
                 continue
-            except errors.ServerError as e:
-                raise TransientAnnotationError(f"Gemini server error after retries: {e}") from e
-            except httpx.TransportError as e:
+            except anthropic.PaymentRequiredError as e:
+                raise QuotaExhaustedError(f"Credit used up or billing problem: {e.message}") from e
+            except (anthropic.InternalServerError, anthropic.RequestTimeoutError, anthropic.ConflictError) as e:
+                raise TransientAnnotationError(f"Claude API error after retries: {e}") from e
+            except anthropic.APIStatusError as e:
+                raise FatalRequestError(f"The Claude API rejected the request: {e}") from e
+            except anthropic.APIConnectionError as e:
                 raise TransientAnnotationError(f"Network error after retries: {e!r}") from e
-            usage = getattr(response, "usage_metadata", None)
+            usage = response.usage
             with self._lock:
                 self.usage.add(usage)
             logger.info(
-                "Gemini call %d: prompt %s tokens, output %s, thinking %s.",
-                call_number,
-                getattr(usage, "prompt_token_count", None),
-                getattr(usage, "candidates_token_count", None),
-                getattr(usage, "thoughts_token_count", None),
+                "Claude call %d: input %s tokens, cache write %s, cache read %s, output %s.",
+                call_number, usage.input_tokens, usage.cache_creation_input_tokens, usage.cache_read_input_tokens,
+                usage.output_tokens,
             )
             return response

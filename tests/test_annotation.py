@@ -1,17 +1,21 @@
-"""Tests of the Gemini annotation with a fake client."""
+"""Tests of the annotation with Claude with a fake client."""
 import json
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from typing import Any, Callable
 
+import anthropic
+import httpx2
 import pytest
-from google.genai import types
 
 from annotation import (
     BATCH_SIZE,
     AnnotationInput,
     CallBudgetExceededError,
-    GeminiAnnotator,
+    ClaudeAnnotator,
+    FatalRequestError,
+    QuotaExhaustedError,
+    TransientAnnotationError,
     build_prompt,
     clean_annotation,
     clean_country_codes,
@@ -41,27 +45,39 @@ def label(number: int, **overrides: Any) -> dict[str, Any]:
     return base
 
 
-def response(items: list[dict[str, Any]], finish: Any = types.FinishReason.STOP) -> SimpleNamespace:
-    """Builds a fake GenerateContentResponse."""
+def response(items: list[dict[str, Any]], stop_reason: str = "end_turn") -> SimpleNamespace:
+    """Builds a fake Message with a thinking block and the JSON answer."""
     return SimpleNamespace(
-        text=json.dumps({"items": items}), candidates=[SimpleNamespace(finish_reason=finish)],
-        prompt_feedback=None, usage_metadata=None,
+        content=[SimpleNamespace(type="thinking", thinking=""),
+                 SimpleNamespace(type="text", text=json.dumps({"items": items}))],
+        stop_reason=stop_reason,
+        usage=SimpleNamespace(input_tokens=1_000, cache_creation_input_tokens=0, cache_read_input_tokens=4_000,
+                              output_tokens=500, output_tokens_details=SimpleNamespace(thinking_tokens=100)),
     )
 
 
+def api_error(kind: type[anthropic.APIStatusError], status: int, headers: dict[str, str] | None = None,
+              error_code: str | None = None) -> anthropic.APIStatusError:
+    """Builds an error as raised by the SDK."""
+    request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    body = {"type": "error", "error": {"type": "error", "message": "message", "details": {"error_code": error_code}}}
+    return kind("message", response=httpx2.Response(status, headers=headers or {}, request=request), body=body)
+
+
 class FakeClient:
-    """Fake genai client whose responses are produced by a function of the prompt."""
+    """Fake client of the Claude API whose responses are produced by a function of the prompt."""
 
     def __init__(self, answer: Callable[[str], SimpleNamespace]) -> None:
         self.prompts: list[str] = []
-        self.configs: list[Any] = []
-        self.models = SimpleNamespace(generate_content=self._generate)
+        self.requests: list[dict[str, Any]] = []
+        self.messages = SimpleNamespace(create=self._create)
         self._answer = answer
 
-    def _generate(self, model: str, contents: str, config: Any) -> SimpleNamespace:
-        self.prompts.append(contents)
-        self.configs.append(config)
-        return self._answer(contents)
+    def _create(self, **request: Any) -> SimpleNamespace:
+        prompt = request["messages"][0]["content"]
+        self.prompts.append(prompt)
+        self.requests.append(request)
+        return self._answer(prompt)
 
 
 def items(count: int) -> list[AnnotationInput]:
@@ -69,10 +85,10 @@ def items(count: int) -> list[AnnotationInput]:
                             published="2026-10-27", title=f"Titel {n}", teaser="Teaser") for n in range(count)]
 
 
-def annotator(answer: Callable[[str], SimpleNamespace], **overrides: Any) -> tuple[GeminiAnnotator, FakeClient]:
+def annotator(answer: Callable[[str], SimpleNamespace], **overrides: Any) -> tuple[ClaudeAnnotator, FakeClient]:
     client = FakeClient(answer)
     settings = Settings(**overrides)
-    return GeminiAnnotator(settings, client=client, sleep=lambda s: None, clock=lambda: 0.0), client
+    return ClaudeAnnotator(settings, client=client, sleep=lambda s: None, clock=lambda: 0.0), client
 
 
 def test_annotate_aligns_labels_with_items_by_number() -> None:
@@ -96,7 +112,7 @@ def test_unusable_response_is_split_until_single_items() -> None:
     def answer(prompt: str) -> SimpleNamespace:
         count = prompt.count("\nKind:")
         if count > 1:
-            return response([], finish=types.FinishReason.MAX_TOKENS)
+            return response([], stop_reason="max_tokens")
         return response([label(1)])
 
     ann, client = annotator(answer)
@@ -107,14 +123,14 @@ def test_unusable_response_is_split_until_single_items() -> None:
 
 
 def test_call_budget_stops_the_annotation() -> None:
-    ann, _ = annotator(lambda prompt: response([label(1)]), max_gemini_calls_per_run=1)
+    ann, _ = annotator(lambda prompt: response([label(1)]), max_claude_calls_per_run=1)
     ann.annotate(items(1))
     with pytest.raises(CallBudgetExceededError):
         ann.annotate(items(1))
 
 
 def test_call_budget_holds_across_threads() -> None:
-    ann, client = annotator(lambda prompt: response([label(1)]), max_gemini_calls_per_run=3)
+    ann, client = annotator(lambda prompt: response([label(1)]), max_claude_calls_per_run=3)
 
     def call(_: int) -> bool:
         try:
@@ -191,15 +207,66 @@ def test_build_prompt_numbers_items_and_marks_missing_text() -> None:
     assert "Published: (unknown)" in prompt and "Teaser: (none)" in prompt
 
 
-def test_requests_set_a_thinking_level_and_no_sampling_values() -> None:
-    gemini, client = annotator(lambda prompt: response([label(1)]))
-    gemini.annotate(items(1))
+def test_requests_set_the_effort_the_schema_and_no_sampling_values() -> None:
+    claude, client = annotator(lambda prompt: response([label(1)]))
+    claude.annotate(items(1))
 
-    config = client.configs[0]
-    assert config.thinking_config.thinking_level == types.ThinkingLevel.MINIMAL
-    assert config.thinking_config.thinking_budget is None
-    assert config.temperature is None
+    request = client.requests[0]
+    assert request["model"] == Settings().claude_model
+    assert request["output_config"]["effort"] == "low"
+    assert request["output_config"]["format"]["schema"]["additionalProperties"] is False
+    assert request["system"][0]["cache_control"] == {"type": "ephemeral"}
+    assert not {"temperature", "top_p", "top_k", "thinking"} & request.keys()
+
+
+def test_usage_counts_the_tokens_of_all_calls() -> None:
+    claude, _ = annotator(lambda prompt: response([label(1)]))
+    claude.annotate(items(1))
+    claude.annotate(items(1))
+
+    assert vars(claude.usage) == {"calls": 2, "input_tokens": 2_000, "cache_write_tokens": 0,
+                                  "cache_read_tokens": 8_000, "output_tokens": 1_000, "thinking_tokens": 200}
+
+
+def test_refused_single_item_gets_no_labels() -> None:
+    claude, _ = annotator(lambda prompt: response([], stop_reason="refusal"))
+    assert claude.annotate(items(1)) == [None]
+
+
+def test_rate_limit_is_waited_for_and_the_request_repeated() -> None:
+    answers = iter([api_error(anthropic.RateLimitError, 429, {"retry-after": "7"}), response([label(1)])])
+
+    def answer(prompt: str) -> SimpleNamespace:
+        result = next(answers)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    waits: list[float] = []
+    claude = ClaudeAnnotator(Settings(), client=FakeClient(answer), sleep=waits.append, clock=lambda: 0.0)
+
+    assert claude.annotate(items(1))[0] is not None
+    assert 7.0 in waits
+
+
+@pytest.mark.parametrize(("error", "expected"), [
+    (api_error(anthropic.RateLimitError, 429, error_code="enforced_spend_limit_reached"), QuotaExhaustedError),
+    (api_error(anthropic.PaymentRequiredError, 402), QuotaExhaustedError),
+    (api_error(anthropic.BadRequestError, 400), FatalRequestError),
+    (api_error(anthropic.AuthenticationError, 401), FatalRequestError),
+    (api_error(anthropic.OverloadedError, 529), TransientAnnotationError),
+    (anthropic.APITimeoutError(request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages")),
+     TransientAnnotationError),
+])
+def test_api_errors_are_mapped(error: Exception, expected: type[Exception]) -> None:
+    def answer(prompt: str) -> SimpleNamespace:
+        raise error
+
+    claude, client = annotator(answer)
+    with pytest.raises(expected):
+        claude.annotate(items(1))
+    assert len(client.prompts) == 1
 
 
 def test_extraction_hash_changes_with_the_model() -> None:
-    assert extraction_hash(Settings()) != extraction_hash(Settings(gemini_model="other-model"))
+    assert extraction_hash(Settings()) != extraction_hash(Settings(claude_model="other-model"))

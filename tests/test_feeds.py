@@ -67,7 +67,7 @@ class FakeAnnotator:
 
     def annotate(self, items: list[AnnotationInput]) -> list[Optional[ItemAnnotation]]:
         if self._stop_after is not None and len(self.inputs) >= self._stop_after:
-            raise CallBudgetExceededError("MAX_GEMINI_CALLS_PER_RUN (1) reached")
+            raise CallBudgetExceededError("MAX_CLAUDE_CALLS_PER_RUN (1) reached")
         self.inputs.extend(items)
         return [clean_annotation(ItemAnnotation.model_validate(label(n)), item.kind, item.published)
                 for n, item in enumerate(items, start=1)]
@@ -335,7 +335,7 @@ def test_batches_are_annotated_in_parallel_and_written_in_order(fake_web, make_c
         (title, f"https://stat.example/presse/{n}", RECENT - timedelta(minutes=n), "Text")
         for n, title in enumerate(titles)
     ]), content_type="application/rss+xml")
-    ctx = make_ctx(gemini_concurrency=3)
+    ctx = make_ctx(claude_concurrency=3)
 
     result = collector(ParallelAnnotator()).collect(ctx, CollectorEntry(first_run=ctx.today))
 

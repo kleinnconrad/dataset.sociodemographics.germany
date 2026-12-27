@@ -82,10 +82,10 @@ jobs:
     - name: Install Dependencies
       run: uv sync --frozen
 
-    # The Gemini API key is optional; without it the review of the news and press sources runs without the search
+    # The Claude API key is optional; without it the review of the news and press sources runs without the search
     - name: Review Sources
       env:
-        GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         GENESIS_TOKEN: ${{ secrets.GENESIS_TOKEN }}
         GENESIS_PASSWORD: ${{ secrets.GENESIS_PASSWORD }}
         REGIONALSTATISTIK_TOKEN: ${{ secrets.REGIONALSTATISTIK_TOKEN }}

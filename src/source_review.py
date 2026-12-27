@@ -27,7 +27,7 @@ The review
    text with ``terms_hash`` in ``config/providers.toml``;
 7. reviews the news outlets and press sources of ``config/sources.toml``
    (``press_review.py``): feeds, health and yield of every source, gaps, a
-   recheck of the excluded candidates and, with a Gemini API key, a search for
+   recheck of the excluded candidates and, with a key of the Claude API, a search for
    new sources.
 
 The review writes a Markdown report, the new hash of a changed terms page
@@ -1176,7 +1176,7 @@ def parse_args(argv: Optional[list[str]]) -> argparse.Namespace:
     parser.add_argument("--press", action=argparse.BooleanOptionalAction, default=True,
                         help="review the news and press sources (default: on)")
     parser.add_argument("--press-search", action=argparse.BooleanOptionalAction, default=True,
-                        help="search for new news and press sources with Gemini and Google Search, if GEMINI_API_KEY "
+                        help="search for new news and press sources with Claude and web search, if ANTHROPIC_API_KEY "
                              "is set (default: on)")
     parser.add_argument("--terms", action=argparse.BooleanOptionalAction, default=True,
                         help="check the terms pages of the providers (default: on)")
@@ -1233,10 +1233,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 1
     model: Optional[SearchModel] = None
     if review_press and args.press_search and press_ids is None:
-        if settings.gemini_api_key:
+        if settings.anthropic_api_key:
             model = SearchModel(settings)
         else:
-            logger.warning("GEMINI_API_KEY is not set; the review runs without the search for new press sources.")
+            logger.warning("ANTHROPIC_API_KEY is not set; the review runs without the search for new press sources.")
     now = datetime.now(timezone.utc).replace(microsecond=0)
     press_lines: list[str] = []
     press_line: Optional[str] = None

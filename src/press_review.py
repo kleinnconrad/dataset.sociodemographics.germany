@@ -9,7 +9,7 @@ The review
    reservation stated in natural language);
 2. finds gaps: states without a press source of their statistical office,
    states without a regional daily, and topics without a specialist outlet;
-3. asks Gemini with Google Search for the official feeds of the federal
+3. asks Claude with web search for the official feeds of the federal
    institutions for population, migration, family, education, social affairs,
    health, housing and justice, of research institutes, welfare associations,
    religious communities and other organizations, and of the statistical
@@ -35,14 +35,13 @@ import warnings
 from collections import Counter, deque
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Literal, Optional, Union, get_args
 from urllib.parse import urljoin, urlsplit
 
-import httpx
+import anthropic
 from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
-from google.genai import errors, types
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from annotation import create_client
@@ -97,10 +96,18 @@ MAX_CANDIDATES_PER_SEARCH = 12
 # Topics without a specialist outlet that are searched in one review
 MAX_TOPICS_PER_SEARCH = 6
 MIN_SEARCH_INTERVAL_S = 2.0
-# Google recommends MEDIUM or higher for requests with tools; MINIMAL, the default of gemini-3.5-flash-lite, can end
-# the searches early. About four requests per month; the thinking tokens cost a few cents.
-SEARCH_THINKING_LEVEL = types.ThinkingLevel.MEDIUM
-SEARCH_TIMEOUT_MS = 120_000
+# A search needs several steps; the lowest effort ends it early
+SEARCH_EFFORT = "medium"
+SEARCH_MAX_OUTPUT_TOKENS = 16_000
+# Web searches per request; every search is billed in addition to the tokens
+MAX_WEB_SEARCHES = 8
+# The API pauses a long search; the request is then continued at most this often
+MAX_SEARCH_CONTINUATIONS = 3
+SEARCH_TOOL: dict[str, Any] = {
+    "type": "web_search_20260318", "name": "web_search", "max_uses": MAX_WEB_SEARCHES,
+    "user_location": {"type": "approximate", "country": "DE", "timezone": "Europe/Berlin"},
+}
+SEARCH_TIMEOUT_S = 300.0
 # A new press source needs at least one item in PRESS_RECENT_DAYS days; a new outlet at least
 # MIN_OUTLET_ITEMS sociodemographic items in OUTLET_RECENT_DAYS days
 PRESS_RECENT_DAYS = 60
@@ -132,7 +139,7 @@ Rules:
 - Do not suggest these domains, which are already known: {known}."""
 
 FEDERAL_PROMPT = """\
-Use Google Search to find the official RSS or Atom feeds with press releases of the German federal institutions for population, migration, integration, family, education, social affairs, health, housing and justice and their statistics, in their current composition: the federal ministries responsible for the interior, family and education, labour and social affairs, health, housing and justice, the Statistisches Bundesamt, the Bundesamt für Migration und Flüchtlinge, the Bundesinstitut für Bevölkerungsforschung, the Bundesagentur für Arbeit, the Bundeskriminalamt, the Robert Koch-Institut and the commissioners of the federal government for migration, refugees and integration. Ministries are renamed and restructured after elections; use their current names and websites.
+Use web search to find the official RSS or Atom feeds with press releases of the German federal institutions for population, migration, integration, family, education, social affairs, health, housing and justice and their statistics, in their current composition: the federal ministries responsible for the interior, family and education, labour and social affairs, health, housing and justice, the Statistisches Bundesamt, the Bundesamt für Migration und Flüchtlinge, the Bundesinstitut für Bevölkerungsforschung, the Bundesagentur für Arbeit, the Bundeskriminalamt, the Robert Koch-Institut and the commissioners of the federal government for migration, refugees and integration. Ministries are renamed and restructured after elections; use their current names and websites.
 
 These institutions are already in the list; do not suggest them again, also not under an earlier name or domain: {listed}.
 
@@ -142,7 +149,7 @@ Return only a JSON array without other text, with one object per institution:
 [{{"name": "current official German name", "homepage": "https://...", "feeds": ["https://..."], "actor_type": "federal_ministry, public_agency or statistical_office"}}]"""
 
 ASSOCIATIONS_PROMPT = """\
-Use Google Search to find the official RSS or Atom feeds with press releases of German nationwide research institutes on demography, migration, families, education, social policy and inequality, of the welfare associations, of the churches and other religious communities, of civil society organizations on migration, children, older people, housing and poverty, of trade unions and of the associations of the municipalities.
+Use web search to find the official RSS or Atom feeds with press releases of German nationwide research institutes on demography, migration, families, education, social policy and inequality, of the welfare associations, of the churches and other religious communities, of civil society organizations on migration, children, older people, housing and poverty, of trade unions and of the associations of the municipalities.
 
 These are already in the list; do not suggest them again: {listed}.
 
@@ -152,7 +159,7 @@ Return only a JSON array without other text, with up to {count} objects:
 [{{"name": "official German name", "homepage": "https://...", "feeds": ["https://..."], "actor_type": "research_institute, welfare_association, religious_community, civil_society_organization, trade_union or municipal_association"}}]"""
 
 STATISTICAL_OFFICES_PROMPT = """\
-Use Google Search to find the official RSS or Atom feeds with press releases of the statistical offices (Statistische Landesämter) of these German states:
+Use web search to find the official RSS or Atom feeds with press releases of the statistical offices (Statistische Landesämter) of these German states:
 {states}
 
 {rules}
@@ -161,7 +168,7 @@ Return only a JSON array without other text, with one object per state:
 [{{"name": "official German name of the office", "homepage": "https://...", "feeds": ["https://..."], "jurisdiction": "the state code given in the list"}}]"""
 
 REGIONAL_PRESS_PROMPT = """\
-Use Google Search to find regional daily newspapers of these German states that publish an RSS or Atom feed of their news or a Google News sitemap:
+Use web search to find regional daily newspapers of these German states that publish an RSS or Atom feed of their news or a Google News sitemap:
 {states}
 
 {rules}
@@ -170,7 +177,7 @@ Return only a JSON array without other text, with up to {count} objects:
 [{{"name": "name of the newspaper", "homepage": "https://...", "feeds": ["https://..."], "news_sitemap": "https://... or null", "home_state": "the state code given in the list", "owner_group": "publisher", "paywall_model": "free, mixed or hard"}}]"""
 
 SPECIALIST_PRESS_PROMPT = """\
-Use Google Search to find German-language specialist publications (Fachpresse) with news on these topics that publish an RSS or Atom feed of their news or a Google News sitemap:
+Use web search to find German-language specialist publications (Fachpresse) with news on these topics that publish an RSS or Atom feed of their news or a Google News sitemap:
 {topics}
 
 {rules}
@@ -303,7 +310,7 @@ class ReviewResult:
         notes (list[str]): Observations without a change, e.g. temporary errors.
         rejections (list[Rejection]): Candidates that were not admitted.
         gaps (Gaps): Gaps that were searched for.
-        searches (list[str]): Search categories that were sent to Gemini.
+        searches (list[str]): Search categories that were sent to Claude.
         checked_sources (int): Active sources that were checked.
         candidates (int): Candidates from the search that were evaluated.
         rechecked (int): Excluded candidates that were checked again.
@@ -355,11 +362,32 @@ SearchCandidate = Union[PressCandidate, OutletCandidate]
 # Search
 # ---------------------------------------------------------------------------
 
+def answer_text(content: Sequence[Any]) -> str:
+    """Joins the text that follows the last web search of a response.
+
+    Citations split an answer into several text blocks, and the model can write
+    text between two searches, which is not part of the answer.
+
+    Args:
+        content: The content blocks of the response.
+
+    Returns:
+        str: The answer; empty if no text follows the last search.
+    """
+    parts: list[str] = []
+    for block in content:
+        if block.type == "text":
+            parts.append(block.text)
+        elif block.type != "thinking":
+            parts.clear()
+    return "".join(parts)
+
+
 class SearchModel:
-    """Gemini with Google Search grounding, for short JSON answers.
+    """Claude with the web search tool, for short JSON answers.
 
     Attributes:
-        calls (int): Requests sent in this review.
+        calls (int): Prompts sent in this review.
     """
 
     def __init__(self, settings: Settings, client: Optional[Any] = None,
@@ -368,17 +396,18 @@ class SearchModel:
 
         Args:
             settings: The run settings.
-            client: A ``genai.Client`` or a compatible test double; created from the settings' API key if omitted.
+            client: An ``anthropic.Anthropic`` client or a compatible test double; created from the settings'
+                API key if omitted.
             sleep: Function used to wait between requests; replaceable in tests.
         """
-        self._client = client if client is not None else create_client(settings.gemini_api_key,
-                                                                         timeout_ms=SEARCH_TIMEOUT_MS)
-        self._model = settings.gemini_model
+        self._client = client if client is not None else create_client(settings.anthropic_api_key,
+                                                                       timeout_s=SEARCH_TIMEOUT_S)
+        self._model = settings.claude_model
         self._sleep = sleep
         self.calls = 0
 
     def ask(self, prompt: str) -> str:
-        """Sends a prompt with Google Search enabled.
+        """Sends a prompt with the web search tool enabled.
 
         Args:
             prompt: The prompt.
@@ -387,29 +416,36 @@ class SearchModel:
             str: The answer text; empty if the model returned none.
 
         Raises:
-            SearchError: If MAX_SEARCH_CALLS requests were sent or the request failed.
+            SearchError: If MAX_SEARCH_CALLS prompts were sent, the request failed or the answer is incomplete.
         """
         if self.calls >= MAX_SEARCH_CALLS:
             raise SearchError(f"MAX_SEARCH_CALLS ({MAX_SEARCH_CALLS}) reached")
         if self.calls:
             self._sleep(MIN_SEARCH_INTERVAL_S)
         self.calls += 1
-        config = types.GenerateContentConfig(
-            tools=[types.Tool(google_search=types.GoogleSearch())],
-            thinking_config=types.ThinkingConfig(thinking_level=SEARCH_THINKING_LEVEL),
-            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-        )
-        try:
-            response = self._client.models.generate_content(model=self._model, contents=prompt, config=config)
-        except errors.APIError as e:
-            raise SearchError(f"Gemini request failed: {e}") from e
-        except httpx.TransportError as e:
-            raise SearchError(f"Network error after retries: {e!r}") from e
-        usage = getattr(response, "usage_metadata", None)
-        logger.info("Search %d: prompt %s tokens, output %s, thinking %s.", self.calls,
-                    getattr(usage, "prompt_token_count", None), getattr(usage, "candidates_token_count", None),
-                    getattr(usage, "thoughts_token_count", None))
-        return getattr(response, "text", None) or ""
+        today = datetime.now(timezone.utc).date().isoformat()
+        messages: list[dict[str, Any]] = [{"role": "user", "content": f"Today is {today}.\n\n{prompt}"}]
+        options: dict[str, Any] = {}
+        for _ in range(MAX_SEARCH_CONTINUATIONS + 1):
+            try:
+                response = self._client.messages.create(
+                    model=self._model, max_tokens=SEARCH_MAX_OUTPUT_TOKENS, output_config={"effort": SEARCH_EFFORT},
+                    tools=[SEARCH_TOOL], messages=messages, **options)
+            except anthropic.APIError as e:
+                raise SearchError(f"Claude request failed: {e}") from e
+            usage = response.usage
+            logger.info("Search %d: input %s tokens, cache write %s, cache read %s, output %s, web searches %s.",
+                        self.calls, usage.input_tokens, usage.cache_creation_input_tokens,
+                        usage.cache_read_input_tokens, usage.output_tokens,
+                        usage.server_tool_use.web_search_requests if usage.server_tool_use else 0)
+            if response.stop_reason != "pause_turn":
+                break
+            messages.append({"role": "assistant", "content": response.content})
+            if response.container is not None:
+                options["container"] = response.container.id
+        if response.stop_reason != "end_turn":
+            raise SearchError(f"the search ended with the stop reason {response.stop_reason}")
+        return answer_text(response.content)
 
 
 def parse_json_array(text: str) -> list[Any]:

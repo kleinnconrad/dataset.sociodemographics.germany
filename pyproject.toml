@@ -5,10 +5,10 @@ description = "A long-term dataset of German sociodemographics (population by ag
 requires-python = ">=3.11"
 # Same versions as in dataset.economics.germany, so that the shared modules run on a tested set
 dependencies = [
+    "anthropic==2.25.0",
     "beautifulsoup4==4.15.0",
     "defusedxml==0.7.1",
     "feedparser==6.0.14",
-    "google-genai==3.12.0",
     "httpx==0.29.0",
     "openpyxl==3.1.5",
     "pydantic==2.14.4",

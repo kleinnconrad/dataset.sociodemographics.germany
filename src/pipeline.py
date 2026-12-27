@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Optional
 
-from annotation import GeminiAnnotator
+from annotation import ClaudeAnnotator
 from collectors.base import Collector, CollectorSkipped, RunContext, utc_now
 from collectors.feeds import FeedsCollector
 from collectors.registries import (
@@ -107,11 +107,11 @@ class RunSummary:
         }
 
 
-def build_collectors(annotator: Optional[GeminiAnnotator] = None) -> list[Collector]:
+def build_collectors(annotator: Optional[ClaudeAnnotator] = None) -> list[Collector]:
     """Creates all collectors in COLLECTOR_ORDER.
 
     Args:
-        annotator: The Gemini annotator of the feeds collector; None writes the news items and
+        annotator: The Claude annotator of the feeds collector; None writes the news items and
             press releases without labels (dry-run mode or no API key).
 
     Returns:
