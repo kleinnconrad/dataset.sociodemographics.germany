@@ -227,6 +227,7 @@ class FakeBatches:
         self.polls = polls
         self.requests: list[dict[str, Any]] = []
         self.canceled = False
+        self.interruptions = 0
 
     def _batch(self, status: str) -> SimpleNamespace:
         return SimpleNamespace(id="batch", processing_status=status)
@@ -247,6 +248,9 @@ class FakeBatches:
         return self._batch("canceling")
 
     def results(self, batch_id: str) -> list[SimpleNamespace]:
+        if self.interruptions:
+            self.interruptions -= 1
+            raise httpx2.ReadError("connection lost")
         # The results have no fixed order
         return [SimpleNamespace(custom_id=request["custom_id"], result=SimpleNamespace(
                     type="succeeded" if answer else "canceled", message=answer))
@@ -267,6 +271,7 @@ def batch_annotator(batches: Any) -> tuple[ClaudeAnnotator, FakeClient]:
 
 def test_prefetched_answers_replace_the_requests() -> None:
     batches = FakeBatches([response([label(1)]), response([label(2), label(1)])], polls=3)
+    batches.interruptions = 2
     claude, client = batch_annotator(batches)
 
     assert claude.prefetch([items(1), items(2)]) == 60.0

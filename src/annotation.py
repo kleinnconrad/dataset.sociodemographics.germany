@@ -30,6 +30,7 @@ from datetime import date
 from typing import Any, Optional, get_args
 
 import anthropic
+import httpx2
 from pydantic import ValidationError
 
 from schema import (
@@ -64,6 +65,7 @@ RATE_LIMIT_RETRIES = 3
 BATCH_POLL_INTERVAL_S = 20.0
 # Time that a canceled message batch gets to finish the requests that are already being processed
 BATCH_CANCEL_WAIT_S = 600.0
+BATCH_RESULT_ATTEMPTS = 3
 DEFAULT_RATE_LIMIT_WAIT_S = 60.0
 MAX_RATE_LIMIT_WAIT_S = 120.0
 MAX_TITLE_CHARS = 300
@@ -474,7 +476,7 @@ class ClaudeAnnotator:
             ])
             logger.info("Message batch %s with %d requests created.", batch.id, len(prompts))
             if self._wait_for_batch(batch, started):
-                for entry in self._client.messages.batches.results(batch.id):
+                for entry in self._batch_results(batch.id):
                     if entry.result.type != "succeeded":
                         logger.warning("Request %s of the message batch: %s.", entry.custom_id, entry.result.type)
                         continue
@@ -482,12 +484,34 @@ class ClaudeAnnotator:
                     self._prefetched[prompts[int(entry.custom_id.removeprefix("request-"))]] = message
                     self.batch_usage.calls += 1
                     self.batch_usage.add(message.usage)
-        except anthropic.APIError as e:
+        except (anthropic.APIError, httpx2.HTTPError) as e:
             logger.warning("The message batch failed (%s); the labels are requested with normal requests.", e)
         waited = self._clock() - started
         logger.info("Message batch: %d of %d requests answered after %.0f s; %s", self.batch_usage.calls, len(prompts),
                     waited, vars(self.batch_usage))
         return waited
+
+    def _batch_results(self, batch_id: str) -> list[Any]:
+        """Reads the results of a message batch that has ended.
+
+        The SDK repeats failed requests, but not a download that is interrupted, so this is repeated here.
+
+        Args:
+            batch_id: Id of the message batch.
+
+        Returns:
+            list[Any]: The results in the order of the API.
+
+        Raises:
+            anthropic.APIError: If the request fails.
+            httpx2.HTTPError: If the download is interrupted BATCH_RESULT_ATTEMPTS times.
+        """
+        for attempt in range(1, BATCH_RESULT_ATTEMPTS):
+            try:
+                return list(self._client.messages.batches.results(batch_id))
+            except httpx2.HTTPError as e:
+                logger.warning("Download %d of the results of message batch %s was interrupted: %s", attempt, batch_id, e)
+        return list(self._client.messages.batches.results(batch_id))
 
     def _wait_for_batch(self, batch: Any, started: float) -> bool:
         """Waits until a message batch has ended, and cancels it after CLAUDE_BATCH_WAIT_MINUTES.
