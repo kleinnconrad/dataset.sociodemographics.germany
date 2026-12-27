@@ -48,6 +48,8 @@ PUBLISHER_LICENSE = "Publisher rights; metadata only"
 ANNOTATION_LICENSE = "Derived data of this project; no license granted"
 SEEN_RETENTION_DAYS = 30
 EMIT_EVERY = 100
+# Time after the run deadline in which requests for the labels of prepared items may still be sent
+ANNOTATION_GRACE = timedelta(minutes=10)
 MAX_TEASER_CHARS = 600
 MAX_CHILD_SITEMAPS = 3
 SITEMAP_NS = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
@@ -734,10 +736,16 @@ class FeedsCollector(Collector):
             flush_if_full()
 
         def submit(executor: ThreadPoolExecutor, batch: list[Prepared]) -> None:
-            """Annotates a batch, keeping at most ``concurrency`` batches in flight."""
+            """Annotates a batch, keeping at most ``concurrency`` batches in flight.
+
+            Answers of the message batch are always used, because they are paid for; other requests are sent
+            only while the annotation has not stopped and its time has not passed.
+            """
             future = None
-            if stop_reason is None and self._annotator is not None:
-                future = executor.submit(self._annotator.annotate, [p.annotation_input for p in batch])
+            items = [p.annotation_input for p in batch]
+            if self._annotator is not None and (self._annotator.has_answer(items) or (
+                    stop_reason is None and ctx.now() < ctx.deadline + ANNOTATION_GRACE)):
+                future = executor.submit(self._annotator.annotate, items)
             in_flight.append((batch, future))
             while len(in_flight) > concurrency:
                 write_oldest()

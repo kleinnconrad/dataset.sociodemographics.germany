@@ -275,6 +275,7 @@ def test_prefetched_answers_replace_the_requests() -> None:
     claude, client = batch_annotator(batches)
 
     assert claude.prefetch([items(1), items(2)]) == 60.0
+    assert claude.has_answer(items(2))
     labels = claude.annotate(items(1)) + claude.annotate(items(2))
 
     assert all(label is not None for label in labels) and len(labels) == 3
@@ -304,6 +305,18 @@ def test_a_rejected_message_batch_falls_back_to_normal_requests() -> None:
     claude.prefetch([items(1)])
     assert claude.annotate(items(1))[0] is not None
     assert len(client.prompts) == 1
+
+
+def test_a_message_batch_without_readable_results_is_canceled() -> None:
+    batches = FakeBatches([response([label(1)])], polls=1)
+    batches.polls = 2
+    batches.interruptions = 5
+    claude, client = batch_annotator(batches)
+
+    claude.prefetch([items(1)])
+
+    assert batches.canceled and not claude.has_answer(items(1))
+    assert claude.annotate(items(1))[0] is not None and len(client.prompts) == 1
 
 
 def test_usage_counts_the_tokens_of_all_calls() -> None:

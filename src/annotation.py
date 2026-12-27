@@ -193,12 +193,14 @@ class UsageTotals:
         self.thinking_tokens += getattr(details, "thinking_tokens", None) or 0
 
 
-def create_client(api_key: Optional[str] = None, timeout_s: float = REQUEST_TIMEOUT_S) -> anthropic.Anthropic:
+def create_client(api_key: Optional[str] = None, timeout_s: float = REQUEST_TIMEOUT_S,
+                  max_retries: int = SDK_MAX_RETRIES) -> anthropic.Anthropic:
     """Creates the client of the Claude API with timeout and retry options.
 
     Args:
         api_key: API key; defaults to the ANTHROPIC_API_KEY environment variable.
         timeout_s: Timeout per request attempt in seconds.
+        max_retries: Repetitions of a failed request by the SDK.
 
     Returns:
         anthropic.Anthropic: The configured client.
@@ -209,7 +211,7 @@ def create_client(api_key: Optional[str] = None, timeout_s: float = REQUEST_TIME
     key = api_key or os.getenv("ANTHROPIC_API_KEY")
     if not key:
         raise ValueError("ANTHROPIC_API_KEY is not set")
-    return anthropic.Anthropic(api_key=key, timeout=timeout_s, max_retries=SDK_MAX_RETRIES)
+    return anthropic.Anthropic(api_key=key, timeout=timeout_s, max_retries=max_retries)
 
 
 def extraction_hash(settings: Settings) -> str:
@@ -468,6 +470,7 @@ class ClaudeAnnotator:
         if not prompts:
             return 0.0
         started = self._clock()
+        batch: Any = None
         try:
             batch = self._client.messages.batches.create(requests=[
                 {"custom_id": f"request-{number}",
@@ -486,10 +489,32 @@ class ClaudeAnnotator:
                     self.batch_usage.add(message.usage)
         except (anthropic.APIError, httpx2.HTTPError) as e:
             logger.warning("The message batch failed (%s); the labels are requested with normal requests.", e)
+            if batch is not None:
+                self._cancel_batch(batch.id)
         waited = self._clock() - started
         logger.info("Message batch: %d of %d requests answered after %.0f s; %s", self.batch_usage.calls, len(prompts),
                     waited, vars(self.batch_usage))
         return waited
+
+    def has_answer(self, items: Sequence[AnnotationInput]) -> bool:
+        """Tells whether the message batch answered the request for these items, so that ``annotate`` sends none.
+
+        Args:
+            items: The items as they are passed to ``annotate``.
+
+        Returns:
+            bool: True if the answer is available.
+        """
+        with self._lock:
+            return build_prompt(items) in self._prefetched
+
+    def _cancel_batch(self, batch_id: str) -> None:
+        """Cancels a message batch whose answers are not used, so that its open requests are not billed."""
+        try:
+            self._client.messages.batches.cancel(batch_id)
+        except anthropic.APIError as e:
+            # Also the answer for a batch that has already ended
+            logger.info("Message batch %s was not canceled: %s", batch_id, e)
 
     def _batch_results(self, batch_id: str) -> list[Any]:
         """Reads the results of a message batch that has ended.
@@ -539,7 +564,7 @@ class ClaudeAnnotator:
             self._sleep(BATCH_POLL_INTERVAL_S)
             try:
                 batch = self._client.messages.batches.retrieve(batch.id)
-            except (anthropic.APIConnectionError, anthropic.InternalServerError, anthropic.RateLimitError) as e:
+            except anthropic.APIError as e:
                 # The batch is processed further; the next poll reads its status again
                 logger.warning("The status of message batch %s could not be read: %s", batch.id, e)
         return True

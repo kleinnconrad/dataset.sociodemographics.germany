@@ -65,14 +65,19 @@ class FakeAnnotator:
         self.usage = type("Usage", (), {"calls": 0})()
         self.batch_usage = type("Usage", (), {"calls": 0})()
         self.prefetched: list[AnnotationInput] = []
+        # Titles of the first items of the batches that the message batch answered
+        self.answered: set[str] = set()
         self._stop_after = stop_after
+
+    def has_answer(self, items: list[AnnotationInput]) -> bool:
+        return items[0].title in self.answered
 
     def prefetch(self, batches: list[list[AnnotationInput]]) -> float:
         self.prefetched = [item for batch in batches for item in batch]
         return 600.0
 
     def annotate(self, items: list[AnnotationInput]) -> list[Optional[ItemAnnotation]]:
-        if self._stop_after is not None and len(self.inputs) >= self._stop_after:
+        if self._stop_after is not None and len(self.inputs) >= self._stop_after and not self.has_answer(items):
             raise CallBudgetExceededError("MAX_CLAUDE_CALLS_PER_RUN (1) reached")
         self.inputs.extend(items)
         return [clean_annotation(ItemAnnotation.model_validate(label(n)), item.kind, item.published)
@@ -351,6 +356,21 @@ def test_batches_are_annotated_in_parallel_and_written_in_order(fake_web, make_c
     assert ctx.deadline == RUN_STARTED + timedelta(minutes=ctx.settings.run_deadline_minutes + 10)
     assert [item["title"] for item in read_dataset(ctx.settings.output_dir, "press_releases")] == titles
     assert len(read_dataset(ctx.settings.output_dir, "text_annotations")) == 25
+
+
+def test_answers_of_the_message_batch_are_used_after_the_annotation_stopped(fake_web, make_ctx) -> None:
+    titles = [f"Bevölkerungsstand am Stichtag {n}" for n in range(25)]
+    fake_web.add("https://stat.example/presse.rss", rss([
+        (title, f"https://stat.example/presse/{n}", RECENT - timedelta(minutes=n), "Text")
+        for n, title in enumerate(titles)
+    ]), content_type="application/rss+xml")
+    ctx = make_ctx(claude_concurrency=1)
+    annotator = FakeAnnotator(stop_after=10)
+    annotator.answered = {titles[20]}
+
+    result = collector(annotator).collect(ctx, CollectorEntry(first_run=ctx.today))
+
+    assert result.counters["annotated"] == 15 and result.counters["not_annotated"] == 10
 
 
 def test_removed_sources_are_not_read(fake_web, make_ctx, tmp_path) -> None:

@@ -43,8 +43,9 @@ jobs:
   run-pipeline:
     runs-on: ubuntu-latest
     # The pipeline starts no new work after RUN_DEADLINE_MINUTES, so that the data is committed before the timeout.
-    # Waiting for the message batch of the annotation (at most 60 minutes, and 10 to cancel it) is added to it.
-    timeout-minutes: ${{ inputs.mode == 'backfill' && 90 || 105 }}
+    # Waiting for the message batch of the annotation (at most 60 minutes, and 10 to cancel it) is added to it,
+    # and labels may be requested for 10 more minutes (ANNOTATION_GRACE in src/collectors/feeds.py).
+    timeout-minutes: ${{ inputs.mode == 'backfill' && 90 || 130 }}
     permissions:
       contents: write
     env:
