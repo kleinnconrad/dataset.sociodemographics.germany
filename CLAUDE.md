@@ -56,7 +56,7 @@ This file contains foundational instructions and conventions for developing in t
 - Never send personal data such as an email address to a source, also not in a User-Agent header.
 
 ## 8. Data Collection Rules
-- All HTTP requests go through `src/web.py` (`WebClient`), which applies the fetch rules; only the requests of the google-genai SDK to the Gemini API do not.
+- All HTTP requests go through `src/web.py` (`WebClient`), which applies the fetch rules; only the requests of the anthropic SDK to the Claude API do not.
 - Never bypass bot protection. A statistical provider that returns HTTP 401 or 403, a challenge page or a CAPTCHA stops its collector with an error; a snapshot item that meets them fails and is not requested again for 30 days; a news or press source is set to `blocked`. Do not add headless browsers.
 - Respect `robots.txt` for every website request, including its crawl delay; a host whose crawl delay exceeds 120 seconds is not fetched. Only documented APIs and data files that are offered for programmatic use (Eurostat dissemination API and table of contents, ECB Data Portal, the web services of GENESIS-Online, the Regionaldatenbank Deutschland and the Zensus database) are called with `respect_robots=False`, under their terms and rate limits.
 - Respect text-and-data-mining reservations (TDMRep) of every website.
