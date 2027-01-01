@@ -74,6 +74,7 @@ fetch_pages = false
 added = 2026-10-28
 
 # check of dataset.politics.germany on 2026-10-19: feeds: 25 h, 5 h, 3 h; news sitemap: 54 h
+# source review 2027-01-01: fetch_pages = false: robots.txt states a text-and-data-mining reservation in natural language
 [[outlet]]
 id = "welt"
 name = "Die Welt"
@@ -83,7 +84,7 @@ owner_group = "Axel Springer"
 paywall_model = "mixed"
 feeds = ["https://www.welt.de/feeds/section/politik/deutschland.rss", "https://www.welt.de/feeds/section/politik.rss", "https://www.welt.de/feeds/latest.rss"]
 news_sitemap = "https://www.welt.de/sitemaps/newssitemap/newssitemap.xml"
-fetch_pages = true
+fetch_pages = false
 added = 2026-10-28
 
 # feeds Politik/Deutschland and the front page, news sitemap: check of dataset.politics.germany on 2026-10-19 (114 h, 28 h; sitemap 56 h); feed Gesellschaft: probe of source_review.yml on 2026-10-28; robots.txt states a TDM reservation (§ 44b UrhG) in natural language, therefore fetch_pages = false
@@ -163,6 +164,7 @@ fetch_pages = true
 added = 2026-10-28
 
 # check of dataset.politics.germany on 2026-10-19: feeds: 77 h, 2 h; news sitemap: 48 h
+# source review 2027-01-01: fetch_pages = false: robots.txt states a text-and-data-mining reservation in natural language
 [[outlet]]
 id = "bild"
 name = "Bild"
@@ -172,7 +174,7 @@ owner_group = "Axel Springer"
 paywall_model = "mixed"
 feeds = ["https://www.bild.de/feed/politik.xml", "https://www.bild.de/feed/alles.xml"]
 news_sitemap = "https://www.bild.de/sitemap-news.xml"
-fetch_pages = true
+fetch_pages = false
 added = 2026-10-28
 
 # =============================================================================
@@ -586,6 +588,8 @@ paywall_model = "free"
 feeds = ["https://www.news4teachers.de/feed/"]
 fetch_pages = true
 added = 2026-10-28
+removed = 2027-01-01
+removed_reason = "blocked since 2026-12-12: blocked (HTTP 401): https://www.news4teachers.de/feed/"
 
 # feed of the news (epd): probe of source_review.yml on 2026-10-28 (RSS, items of the same day); it carries general news, therefore topic_filter = true
 [[outlet]]
@@ -963,6 +967,8 @@ jurisdiction = "DE"
 feeds = ["https://edoc.rki.de/feed/atom_1.0/site"]
 fetch_pages = false
 added = 2026-10-28
+removed = 2027-01-01
+removed_reason = "no working feed: feed https://edoc.rki.de/feed/atom_1.0/site: not found (HTTP 404)"
 
 # source review 2026-10-28: 11 items in the last 60 days
 [[press_source]]
@@ -1061,9 +1067,9 @@ owner_group = "unknown"
 topic = "Migration and asylum"
 paywall_model = "free"
 feeds = ["https://www.migazin.de/feed/"]
-status = "no_feed"
-reason = "no readable feed found"
-checked = 2026-11-01
+status = "inactive"
+reason = "no feed with recent items"
+checked = 2027-01-01
 
 [[excluded]]
 id = "mediendienst_integration"
